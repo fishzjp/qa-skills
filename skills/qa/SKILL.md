@@ -10,6 +10,8 @@ description: "End-to-end QA entry: \"test this feature fully\" orchestrates requ
 
 把"帮我测试这个需求"翻译成一条**可断点续跑的流水线**。本 skill 是薄编排：**不含任何测试方法与框架知识**（全部在阶段 skill 与 `core/`），不替用户做裁决。
 
+> **安装依赖**：本 skill 引用同级目录 `core/` 下的共享文件（文中写作 `../core/…`）。引用的文件不存在 = 只装了本 skill、没装 `core/`：请用户重新执行全量安装（`npx skills add fishzjp/qa-skills --skill '*'`，或重跑原 `install.sh` 命令），不要在缺 `core/` 的情况下继续。
+
 ## When to Use
 
 - "帮我测试这个需求 / 功能"、"把这个功能完整过一遍"、"从需求到报告走一遍完整测试"

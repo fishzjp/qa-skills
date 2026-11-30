@@ -15,6 +15,8 @@ description: "Maintain the .qa/ knowledge base of cross-session QA knowledge (qu
 - **条目格式**：以 [entry-schemas.md](references/entry-schemas.md)（此时加载）为唯一权威——H2 标题（`## YYYY-MM-DD 标题`，**创建后不可变**）+ fenced-yaml 元数据（受限子集）+ 固定段落正文
 - **门禁**：[memory_validate.py](scripts/memory_validate.py)——写入前必须通过（FAIL 修复重跑；WARN 人工确认后落盘）；`--init` 建骨架、`--rebuild-index` 重建索引
 
+> **安装依赖**：本 skill 引用同级目录 `core/` 下的共享文件（文中写作 `../core/…`）。引用的文件不存在 = 只装了本 skill、没装 `core/`：请用户重新执行全量安装（`npx skills add fishzjp/qa-skills --skill '*'`，或重跑原 `install.sh` 命令），不要在缺 `core/` 的情况下继续。
+
 ## When to Use
 
 - 测试会话产生值得跨会话沉淀的知识：环境怪癖、flaky 噪声判定、缺陷模式与修复配方、接口契约变更、被测系统业务规则、自愈配方/成功编排例程

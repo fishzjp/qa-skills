@@ -627,6 +627,29 @@ class ScanSignalsUnitTests(unittest.TestCase):
         self.assertNotIn('"', scan_signals.sanitize('他说"满100减20"'))
 
 
+class InstallDependencyNoteTests(unittest.TestCase):
+    """每个可触发的 skill 都必须在 SKILL.md 里写明「引用的 core/ 文件不存在时怎么办」。
+
+    触发场景（2026-11-30 行业对标）：skills.sh 的每个 skill 页给出的安装命令都是单装形式
+    （`--skill test-case-writing`），而 13 个 skill 里 12 个依赖 `../core/`（全库 181 处引用）。
+    RELEASING.md 的安装矩阵早已登记「单装 ❌ 不带 core（引用断）」，但没有任何一个 SKILL.md
+    说明缺 core 时该做什么——只装了单个 skill 的用户与 agent 只会看到引用文件不存在。
+    """
+
+    def test_every_skill_states_missing_core_instruction(self):
+        skills = REPO / "skills"
+        names = [d.name for d in sorted(skills.iterdir())
+                 if d.is_dir() and (d / "SKILL.md").exists() and d.name != "core"]
+        self.assertTrue(names)
+        for name in names:
+            text = (skills / name / "SKILL.md").read_text(encoding="utf-8")
+            self.assertEqual(text.count("> **安装依赖**"), 1, name)
+            self.assertIn("--skill '*'", text, name)
+
+    def test_core_unit_does_not_depend_on_itself(self):
+        self.assertNotIn("**安装依赖**", (REPO / "skills/core/SKILL.md").read_text(encoding="utf-8"))
+
+
 class InstallerFingerprintGateTests(unittest.TestCase):
     """安装器归属指纹进校验器：frontmatter 的 `slug: <目录名>` 缺失或改名必须报错。
 

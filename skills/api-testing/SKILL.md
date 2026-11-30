@@ -14,6 +14,8 @@ description: "API testing from OpenAPI/Swagger or case schemas: parameters, boun
 - **输出（落盘）**：API 测试脚本（pytest + requests，或项目既定技术栈）+ 执行分报告 `测试报告_api_{日期}.md`（命名按 `../core/report-template.md` 头注，条目按其 §3 对齐；qa 断点判据按此文件名核收）；性能承接时另产 k6 压测脚本与压测报告（`references/k6-conventions.md`）
 - **边界**：Web UI 流程 → `automated-e2e-testing`；接口手动用例设计 → `test-case-writing`
 
+> **安装依赖**：本 skill 引用同级目录 `core/` 下的共享文件（文中写作 `../core/…`）。引用的文件不存在 = 只装了本 skill、没装 `core/`：请用户重新执行全量安装（`npx skills add fishzjp/qa-skills --skill '*'`，或重跑原 `install.sh` 命令），不要在缺 `core/` 的情况下继续。
+
 ## When to Use
 
 - 给定 OpenAPI/Swagger 文档，需要产出并运行接口自动化测试

@@ -14,6 +14,8 @@ description: "Exploratory testing sessions when requirements are vague or docs a
 - **输出（落盘）**：`{项目}/探索笔记_{主题}.md`（charter、系统理解、风险清单、测试想法、发现的 Bug）——旁路场景下作为 `requirement-analysis` 的输入
 - **适用**：新系统、老系统、文档缺失、黑盒测试、Agent 自主测试
 
+> **安装依赖**：本 skill 引用同级目录 `core/` 下的共享文件（文中写作 `../core/…`）。引用的文件不存在 = 只装了本 skill、没装 `core/`：请用户重新执行全量安装（`npx skills add fishzjp/qa-skills --skill '*'`，或重跑原 `install.sh` 命令），不要在缺 `core/` 的情况下继续。
+
 ## When to Use
 
 - 新接手/陌生的系统，文档缺失或不可信，先探索再建模

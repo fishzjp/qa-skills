@@ -24,6 +24,7 @@
   - `uninstall.sh` 一个单元都没移除时不再报「卸载完成」exit 0（`--link` 安装后仓库被移动 / 改名时，14 个软链全部「不指向本仓库」，此前仍打印成功且版本标记已删除）；部分跳过时单列告警。
   - `tests/install_smoke.sh` 的 `pwd` → `pwd -P`：仓库经 symlink 路径调用时（macOS 的 `/tmp`、`/var`），`--link` 断言把逻辑路径与安装器的物理路径相比，公开入口 `scripts/check.sh` 必然误红。
   - 回归测试 8 条（安装 / 卸载对「正文含 slug 行的第三方目录」各一例、全跳过报失败、部分跳过报成功、指纹缺失 / 改名 / 字符集）。
+- **单装 skill 时缺 `core/` 的处置写进每个 SKILL.md**：skills.sh 的每个 skill 页给出的安装命令都是单装形式（`--skill test-case-writing`），而 13 个 skill 里 12 个依赖 `../core/`（全库 181 处引用）。RELEASING.md 的安装矩阵早已登记「单装 ❌ 不带 core（引用断）→ README 警示随行」，但警示只在 README 里——从 skills.sh 页面直接单装的用户和 agent 只会看到引用文件不存在，没有任何一个 SKILL.md 说明此时该做什么。现在 13 个 SKILL.md 在 When to Use 之前统一加一行「安装依赖」：引用的 `../core/…` 不存在 = 没装 `core/`，请用户重新执行全量安装（`--skill '*'` 或重跑 `install.sh`），不要在缺 `core/` 的情况下继续。回归测试 2 条钉住「每个可触发 skill 都有且只有这一行」。单装本身仍然不支持（架构上 `core/` 是共享依赖单元），本条只是把已知的失败路径变成可恢复的提示。
 
 ### Benchmark Audit（2026-11-09）：行业对标 + 有效性审计 + RSI 闭环验证（experiment/qa-rsi）
 
