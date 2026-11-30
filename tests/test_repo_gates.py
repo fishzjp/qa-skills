@@ -350,6 +350,128 @@ class SyntaxGateTests(unittest.TestCase):
             self.assertTrue(any("非 UTF-8" in e for e in errors))
 
 
+# 2 个 skill 的最小仓库：skill 清单的每一处陈述（README 双语徽章与技能表 / llms.txt / package.json /
+# core 索引 / 落地页目录·跑马灯·计数 / issue 模板下拉 / dsh 头注释）都与 skills/ 一致
+MINI_REPO = {
+    "skills/alpha/SKILL.md": "---\nname: alpha\n---\n# alpha\n",
+    "skills/beta/SKILL.md": "---\nname: beta\n---\n# beta\n",
+    "skills/core/SKILL.md": "# core\n\nskills/ 下其余\n\n2 个 skill（alpha / beta）以相对路径引用。\n",
+    "README.md": ("![skills](https://img.shields.io/badge/skills-2-blue)\n\n2 个测试 skill + `core/`\n\n"
+                  "| a | [alpha](./skills/alpha/SKILL.md) |\n| b | [beta](./skills/beta/SKILL.md) |\n"
+                  "| c | [core](./skills/core/SKILL.md) |\n"),
+    "README.en.md": ("![skills](https://img.shields.io/badge/skills-2-blue)\n\n"
+                     "| [alpha](./skills/alpha/SKILL.md) |\n| [beta](./skills/beta/SKILL.md) |\n"),
+    "llms.txt": ("A framework: 2 testing skills plus `core/`.\n\n## Skills\n\n"
+                 "- alpha: does a.\n- beta: does b.\n\n## Key links\n\n- [README](https://x)\n"),
+    "package.json": '{"name": "x", "version": "0.0.1", "description": "plugin: 2 testing skills", "private": true}',
+    "index.html": ('<h1><span class="zh-only">2 个测试技能</span><span class="en-only">2 testing skills</span></h1>'
+                   '<a href="https://github.com/o/r/tree/main/skills/alpha">alpha</a>'
+                   '<a href="https://github.com/o/r/tree/main/skills/beta">beta</a>'
+                   '<div class="ticker" aria-hidden="true"><div class="ticker-track"><div class="ticker-group">'
+                   '<span>alpha</span><span>beta</span></div></div></div><main id="main"></main>'),
+    ".github/ISSUE_TEMPLATE/bug_report.yml": ("body:\n- type: dropdown\n  id: area\n  attributes:\n    options:\n"
+                                              "    - alpha（编排）\n    - beta / 其他 skill\n"),
+    ".dsh/plugins/qa-skills.js": "/**\n * 2 个测试技能 + core/\n */\n",
+}
+
+
+class SkillInventoryTests(unittest.TestCase):
+    """skill 清单一致性：此前这一整面只靠 RELEASING.md §2 的人工同步表，没有机器检查。
+
+    触发场景（2026-11-30 变异审计）：新增第 13 个 skill 后，README 徽章仍写 12、issue 模板下拉缺
+    ai-system-testing，两个校验器、公开 unittest、安装冒烟全部照绿；对清单陈述做单点变异
+    （删表行 / 改计数 / 删跑马灯项 / 删下拉项…）十余例全部逃逸。
+    """
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.root = Path(self._td.name)
+        for rel, content in MINI_REPO.items():
+            p = self.root / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(content, encoding="utf-8")
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def _errors(self, mutate=None, names=("alpha", "beta")):
+        for rel, content in MINI_REPO.items():   # 每次从未变异的基线出发，子用例之间不叠加
+            (self.root / rel).write_text(content, encoding="utf-8")
+        if mutate:
+            rel, fn = mutate
+            p = self.root / rel
+            p.write_text(fn(p.read_text(encoding="utf-8")), encoding="utf-8")
+        errors = []
+        validate_repo.check_skill_inventory(self.root, list(names), errors)
+        return errors
+
+    def test_consistent_statements_pass(self):
+        self.assertEqual(self._errors(), [])
+
+    def test_readme_badge_stale_count_flagged_in_both_languages(self):
+        for rel in ("README.md", "README.en.md"):
+            errs = self._errors((rel, lambda t: t.replace("skills-2-blue", "skills-12-blue")))
+            self.assertTrue(any(rel in e and "12" in e and "实际 skill 数为 2" in e for e in errs), (rel, errs))
+
+    def test_readme_table_missing_and_unknown_skill_flagged(self):
+        errs = self._errors(("README.en.md", lambda t: t.replace("| [beta](./skills/beta/SKILL.md) |\n", "")))
+        self.assertTrue(any("README.en.md" in e and "缺少 skill ['beta']" in e for e in errs), errs)
+        errs = self._errors(("README.md", lambda t: t + "| x | [ghost](./skills/ghost/SKILL.md) |\n"))
+        self.assertTrue(any("不存在的 skill ['ghost']" in e for e in errs), errs)
+
+    def test_core_row_in_readme_is_not_a_skill(self):
+        """README 里指向 core/SKILL.md 的链接是依赖单元说明，不是第 3 个 skill。"""
+        self.assertEqual(self._errors(), [])
+
+    def test_llms_missing_skill_and_stale_count_flagged(self):
+        errs = self._errors(("llms.txt", lambda t: t.replace("- beta: does b.\n", "")))
+        self.assertTrue(any("llms.txt" in e and "缺少 skill ['beta']" in e for e in errs), errs)
+        errs = self._errors(("llms.txt", lambda t: t.replace("2 testing skills", "14 testing skills")))
+        self.assertTrue(any("llms.txt" in e and "写的是 14" in e for e in errs), errs)
+        errs = self._errors(("llms.txt", lambda t: t + "- ghost: x\n"))
+        self.assertEqual(errs, [], "Key links 小节的普通列表项不得被当成 skill 条目")
+
+    def test_package_description_count_and_private_flagged(self):
+        errs = self._errors(("package.json", lambda t: t.replace("2 testing skills", "12 testing skills")))
+        self.assertTrue(any("package.json" in e and "写的是 12" in e for e in errs), errs)
+        errs = self._errors(("package.json", lambda t: t.replace('"private": true', '"private": false')))
+        self.assertTrue(any("private" in e for e in errs), errs)
+
+    def test_core_index_count_and_enumeration_flagged(self):
+        errs = self._errors(("skills/core/SKILL.md", lambda t: t.replace("2 个 skill（", "12 个 skill（")))
+        self.assertTrue(any("skills/core/SKILL.md" in e and "写的是 12" in e for e in errs), errs)
+        errs = self._errors(("skills/core/SKILL.md", lambda t: t.replace("alpha / beta", "alpha")))
+        self.assertTrue(any("索引未列出 skill ['beta']" in e for e in errs), errs)
+
+    def test_landing_page_directory_ticker_and_counts_flagged(self):
+        page = "index.html"
+        errs = self._errors((page, lambda t: t.replace(
+            '<a href="https://github.com/o/r/tree/main/skills/beta">beta</a>', "")))
+        self.assertTrue(any("技能目录缺少 skill ['beta']" in e for e in errs), errs)
+        errs = self._errors((page, lambda t: t.replace("<span>beta</span>", "")))
+        self.assertTrue(any("跑马灯缺少 skill ['beta']" in e for e in errs), errs)
+        errs = self._errors((page, lambda t: t.replace("2 testing skills", "12 testing skills")))
+        self.assertTrue(any("index.html" in e and "写的是 12" in e for e in errs), errs)
+
+    def test_issue_dropdown_missing_skill_flagged(self):
+        rel = ".github/ISSUE_TEMPLATE/bug_report.yml"
+        errs = self._errors((rel, lambda t: t.replace("    - beta / 其他 skill\n", "")))
+        self.assertTrue(any("问题区域下拉缺少 ['beta']" in e for e in errs), errs)
+
+    def test_dsh_header_count_flagged(self):
+        errs = self._errors((".dsh/plugins/qa-skills.js", lambda t: t.replace("2 个测试技能", "12 个测试技能")))
+        self.assertTrue(any("qa-skills.js" in e and "写的是 12" in e for e in errs), errs)
+
+    def test_missing_statement_file_and_empty_inventory_flagged(self):
+        for rel, content in MINI_REPO.items():
+            (self.root / rel).write_text(content, encoding="utf-8")
+        (self.root / "llms.txt").unlink()
+        errors = []
+        validate_repo.check_skill_inventory(self.root, ["alpha", "beta"], errors)
+        self.assertTrue(any("llms.txt: 文件缺失" in e for e in errors), errors)
+        self.assertTrue(any("没有任何 skill 单元" in e for e in self._errors(names=())))
+
+
 class RepoSelfCheckTests(unittest.TestCase):
     """自锚定契约：守门脚本对本仓库实跑必须全绿。"""
 

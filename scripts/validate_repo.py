@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """仓库面守门（CI 第二道门，与 skills 内容红线 validate_skills.py 分工）.
 
-validate_skills 守 skills/ 内容架构；本脚本守"仓库机体"——5 个此前无人机查、坏了照绿的面：
+validate_skills 守 skills/ 内容架构；本脚本守"仓库机体"——以下此前无人机查、坏了照绿的面：
   1. Python 语法：git 跟踪的全部 .py 可编译（此前只有被单测导入的脚本被覆盖，
      新增脚本写错语法 CI 照绿）
   2. YAML 合法性：git 跟踪的全部 .yml/.yaml 可解析（ci/pages workflow、labeler、
@@ -18,6 +18,11 @@ validate_skills 守 skills/ 内容架构；本脚本守"仓库机体"——5 个
      （成对性此前只活在提交信息里的人工实测，缺一半照绿——2026-10-10 对抗审查）
   7. 落地页 JSON-LD softwareVersion 与 package.json version 一致
      （GEO 层机器可读事实不得陈旧，曾停更两个版本）
+  8. skill 清单一致性：README 双语的徽章计数与技能表、llms.txt 的 Skills 小节与计数、
+     package.json 的计数与 private、core/SKILL.md 索引、落地页的技能目录 / 跑马灯 / 计数、
+     issue 模板的问题区域下拉、dsh 插件头注释——各自陈述的 skill 数量与名称必须与 skills/ 下
+     实际单元一致（此前只靠 RELEASING.md §2 的人工同步表；新增第 13 个 skill 后徽章仍写 12、
+     下拉缺一项，全部校验照绿——2026-11-30 变异审计）
 
 无 git 环境时 git 类校验显式打印跳过（不静默假绿）；未装 PyYAML 时 YAML 门 **FAIL 而非跳过**
 （2026-09-03 骗绿事故后的纪律：门禁缺依赖 = 门没跑 = 不能绿。CI 由「安装测试依赖」步骤保证）。
@@ -228,6 +233,148 @@ def check_jsonld_version(root, errors):
     return True
 
 
+def skill_units(errors):
+    """skills/ 下的 skill 单元名（不含 core）：优先取 git 跟踪的 skills/*/SKILL.md，无 git 时取磁盘。"""
+    tracked = tracked_files(("/SKILL.md",), errors)
+    if tracked is not None:
+        names = {f.split("/")[1] for f in tracked if f.startswith("skills/") and f.count("/") == 2}
+    else:
+        names = {p.parent.name for p in (REPO / "skills").glob("*/SKILL.md")}
+    return sorted(n for n in names if n != "core")
+
+
+def _flag_count(errors, label, text, pattern, expected):
+    """文本里所有「N …」计数陈述都必须等于实际 skill 数。"""
+    hits = re.findall(pattern, text)
+    wrong = sorted({h for h in hits if h != str(expected)}, key=int)
+    if wrong:
+        shown = "、".join(wrong[:3]) + ("…" if len(wrong) > 3 else "")
+        errors.append(f"{label}: 写的是 {shown} 个，实际 skill 数为 {expected}（新增 / 下线 skill 后同步）")
+
+
+def _flag_names(errors, label, found, expected, what):
+    """陈述的 skill 名称集合必须与实际单元一致（缺与多都报）。"""
+    missing = sorted(expected - found)
+    extra = sorted(found - expected)
+    if missing:
+        errors.append(f"{label}: {what}缺少 skill {missing}")
+    if extra:
+        errors.append(f"{label}: {what}出现不存在的 skill {extra}（实际单元见 skills/）")
+
+
+def _mentions(text, name):
+    return re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text) is not None
+
+
+def check_skill_inventory(root, names, errors):
+    """skill 清单一致性：各陈述面的数量与名称 ↔ skills/ 实际单元。names 为不含 core 的单元名。"""
+    if not names:
+        errors.append("skills/ 下没有任何 skill 单元（skills/*/SKILL.md）——清单校验无法进行")
+        return 0
+    n = len(names)
+    expected = set(names)
+    checks = 0
+
+    def read(rel):
+        p = root / rel
+        if not p.is_file():
+            errors.append(f"{rel}: 文件缺失——skill 清单的陈述面之一（RELEASING.md §2 同步表）")
+            return None
+        return p.read_text(encoding="utf-8-sig")
+
+    # 1) README 双语：徽章计数 + 技能表（core 是依赖单元说明，不计入 skill）
+    for rel in ("README.md", "README.en.md"):
+        text = read(rel)
+        if text is None:
+            continue
+        _flag_count(errors, rel, text, r"skills-(\d+)-", n)
+        rows = re.findall(r"\]\(\./skills/([a-z0-9-]+)/SKILL\.md\)", text)
+        rows = [r for r in rows if r != "core"]
+        _flag_names(errors, rel, set(rows), expected, "技能表")
+        dup = sorted({r for r in rows if rows.count(r) > 1})
+        if dup:
+            errors.append(f"{rel}: 技能表里 {dup} 出现多次")
+        checks += 1
+
+    # 2) llms.txt：## Skills 小节的条目集合 + 导语计数
+    text = read("llms.txt")
+    if text is not None:
+        m = re.search(r"(?ms)^## Skills[ \t]*\n(.*?)(?=^## |\Z)", text)
+        listed = re.findall(r"(?m)^- ([a-z0-9-]+):", m.group(1)) if m else []
+        if not m:
+            errors.append("llms.txt: 未找到「## Skills」小节")
+        _flag_names(errors, "llms.txt", set(listed), expected, "Skills 小节")
+        _flag_count(errors, "llms.txt", text, r"(\d+) testing skills", n)
+        checks += 1
+
+    # 3) package.json：description 计数 + private（语法错误由 JSON 门报，这里不重复）
+    p = root / "package.json"
+    if not p.is_file():
+        errors.append("package.json: 文件缺失——skill 清单的陈述面之一")
+    else:
+        try:
+            pkg = json.loads(p.read_text(encoding="utf-8-sig"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            pkg = None
+        if isinstance(pkg, dict):
+            _flag_count(errors, "package.json", str(pkg.get("description", "")), r"(\d+) testing skills", n)
+            if pkg.get("private") is not True:
+                errors.append("package.json: private 必须为 true（项目已停止 npm 发布，见 RELEASING.md）")
+            checks += 1
+
+    # 4) core/SKILL.md 索引：计数 + 逐名枚举
+    text = read("skills/core/SKILL.md")
+    if text is not None:
+        _flag_count(errors, "skills/core/SKILL.md", text, r"(\d+)\s+个\s+skill（", n)
+        missing = [s for s in names if not _mentions(text, s)]
+        if missing:
+            errors.append(f"skills/core/SKILL.md: 索引未列出 skill {missing}")
+        checks += 1
+
+    # 5) 落地页：技能目录链接 + 跑马灯 + 计数陈述
+    text = read("index.html")
+    if text is not None:
+        _flag_names(errors, "index.html", set(re.findall(r"tree/main/skills/([a-z0-9-]+)", text)),
+                    expected, "技能目录")
+        start, end = text.find('<div class="ticker"'), text.find('<main id="main"')
+        if 0 <= start < end:
+            _flag_names(errors, "index.html", set(re.findall(r"<span>([a-z0-9-]+)</span>", text[start:end])),
+                        expected, "跑马灯")
+        _flag_count(errors, "index.html", text, r"(\d+) 个测试技能", n)
+        _flag_count(errors, "index.html", text, r"(\d+) testing skills", n)
+        _flag_count(errors, "index.html", text, r"查看全部 (\d+) 个技能", n)
+        _flag_count(errors, "index.html", text, r"Browse all (\d+) skills", n)
+        checks += 1
+
+    # 6) issue 模板：问题区域下拉须覆盖全部 skill（YAML 语法错误由 YAML 门报）
+    if yaml is not None:
+        text = read(".github/ISSUE_TEMPLATE/bug_report.yml")
+        if text is not None:
+            try:
+                form = yaml.safe_load(text) or {}
+            except yaml.YAMLError:
+                form = {}
+            options = []
+            for item in form.get("body") or []:
+                if isinstance(item, dict) and item.get("id") == "area":
+                    options = [str(o) for o in ((item.get("attributes") or {}).get("options") or [])]
+            if not options:
+                errors.append(".github/ISSUE_TEMPLATE/bug_report.yml: 未找到 id: area 的问题区域下拉")
+            else:
+                joined = "\n".join(options)
+                missing = [s for s in names if not _mentions(joined, s)]
+                if missing:
+                    errors.append(f".github/ISSUE_TEMPLATE/bug_report.yml: 问题区域下拉缺少 {missing}")
+            checks += 1
+
+    # 7) dsh 插件头注释的技能计数
+    text = read(".dsh/plugins/qa-skills.js")
+    if text is not None:
+        _flag_count(errors, ".dsh/plugins/qa-skills.js", text, r"(\d+) 个测试技能", n)
+        checks += 1
+    return checks
+
+
 def main():
     errors = []
     n_py = n_yml = n_json = n_md = n_html = n_pair = 0
@@ -252,16 +399,19 @@ def main():
     n_html = check_html_assets(REPO, errors)
     n_pair = check_bilingual_pairs(REPO, errors)
     check_jsonld_version(REPO, errors)
+    units = skill_units(errors)
+    n_inv = check_skill_inventory(REPO, units, errors) if units else 0
 
     print(f"仓库面守门：py {n_py} 个 / yml {n_yml} 个 / json {n_json} 个 / "
-          f"门面文档链接目标 {n_md} 个 / 落地页引用 {n_html} 个 / 双语对元素 {n_pair} 个")
+          f"门面文档链接目标 {n_md} 个 / 落地页引用 {n_html} 个 / 双语对元素 {n_pair} 个 / "
+          f"skill 清单陈述面 {n_inv} 个（{len(units)} 个 skill）")
     if errors:
         print(f"\n❌ {len(errors)} 处违规：")
         for e in errors:
             print(f"  - {e}")
         return 1
     print("✅ 仓库面守门全部通过（py 语法 / yml 合法性 / json 合法性 / 全量 md 链接 / "
-          "落地页资产 / 静态双语对 / JSON-LD 版本一致）")
+          "落地页资产 / 静态双语对 / JSON-LD 版本一致 / skill 清单一致）")
     return 0
 
 

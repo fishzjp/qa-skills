@@ -5,7 +5,7 @@
 ## 页面维护约定
 
 - 首屏明确说明测试 Skills、用例设计、Playwright / API 测试等用途，提供安装、真实示例和能力入口。
-- 完整目录直达 12 个 Skill 指南，README 的中文和英文入口分别指向对应官网页面。
+- 完整目录直达 13 个 Skill 指南，README 的中文和英文入口分别指向对应官网页面。
 - 语言页只输出对应语言的正文，保留互相引用的 hreflang、自引用 canonical 和静态语言链接。
 - Open Graph 与 Twitter 标题、描述、语言对应当前 URL。FAQ JSON-LD 从当前页面可见问答生成，避免手写副本漂移。
 - 旧 `?lang=` 入口导航到静态语言 URL，保留推广参数与锚点。无 JavaScript 的访问者使用静态语言链接。
