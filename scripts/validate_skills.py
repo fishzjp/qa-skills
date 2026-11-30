@@ -386,9 +386,39 @@ def check_versions(errors, versions):
                           "（发版时三处同步：全部 SKILL.md / package.json / CHANGELOG）")
 
 
+JUNK_SUFFIXES = (".orig", ".rej", ".tmp", ".bak", ".swp", ".pyc", ".log", ".DS_Store")
+
+
+def payload_shape_error(f, root=None):
+    """skills/ 发布载荷的文件形态；合规返回 None，否则返回违规说明。
+
+    skills/ 随安装器整体复制（cp -R），白名单内的前缀制在这里不够严：合并残留（.orig / .rej）、
+    临时文件、二进制、嵌套的 SKILL.md 都会原样进入用户宿主目录，verify_install 还会要求它们
+    在场（2026-11-30 变异审计：四类全部逃逸，安装冒烟照绿）。
+    """
+    if not f.startswith("skills/"):
+        return None
+    name = f.rsplit("/", 1)[-1]
+    if name == "SKILL.md":
+        if f.count("/") != 2:
+            return f"{f}: SKILL.md 只能出现在 skills/<单元>/ 一层——嵌套的 SKILL.md 会被宿主当成独立 skill"
+        return None
+    if name.endswith(JUNK_SUFFIXES) or name == "Thumbs.db":
+        return (f"{f}: 合并残留 / 临时文件不得入库——skills/ 随安装器整体复制，"
+                "会原样进入用户的宿主 skills 目录")
+    try:
+        head = (Path(root or REPO) / f).read_bytes()[:8192]
+    except OSError:
+        return None
+    if b"\0" in head:
+        return f"{f}: 二进制文件不得放在 skills/——发布载荷只含文本指令与脚本"
+    return None
+
+
 def check_tracked_files(errors):
     """红线 10：仓库跟踪面白名单——git ls-files 全量枚举，白名单外即违规。
 
+    白名单内的 skills/ 文件另过发布载荷形态检查（payload_shape_error）。
     无 git 环境时显式打印跳过并明示，避免静默空转假绿。
     """
     git = find_git()
@@ -406,6 +436,9 @@ def check_tracked_files(errors):
         if not f:
             continue
         if f in ALLOWED_ROOT_FILES or f.startswith(ALLOWED_DIR_PREFIXES):
+            shape = payload_shape_error(f)
+            if shape:
+                errors.append(shape)
             continue
         errors.append(f"{f}: 不在跟踪面白名单内——临时文件 / 测试数据 / 实验报告 / 开发报告 / 开发计划"
                       "等与 skills 无关内容禁止入库（确属产品内容：扩展 validate_skills.py 白名单常量"

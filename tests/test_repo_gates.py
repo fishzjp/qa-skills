@@ -17,6 +17,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 
 import _gate_common    # noqa: E402
 import validate_repo  # noqa: E402
+import validate_skills  # noqa: E402
 
 
 class LocalTargetExtractionTests(unittest.TestCase):
@@ -482,6 +483,75 @@ class SkillInventoryTests(unittest.TestCase):
         validate_repo.check_skill_inventory(self.root, ["alpha", "beta"], errors)
         self.assertTrue(any("llms.txt: 文件缺失" in e for e in errors), errors)
         self.assertTrue(any("没有任何 skill 单元" in e for e in self._errors(names=())))
+
+
+class GateWiringTests(unittest.TestCase):
+    """守门脚本的接线钉子：main() 必须调用每一项检查；check.sh 与 ci.yml 必须真的跑它们。
+
+    触发场景（2026-11-30 门禁自变异审计）：对两个校验器的检查函数逐个禁用后跑公开 unittest，
+    26 例里 17 例仍绿——validate_skills 的 main() 接线没有任何测试覆盖；删掉 check.sh 里的校验器
+    调用、或把 ci.yml 的检查步骤换成 echo，同样全部照绿（门禁自己坏了没有人知道）。
+    """
+
+    def test_validate_repo_main_calls_every_wired_check(self):
+        names = ["check_python", "check_yaml", "check_json", "check_md_links", "check_html_assets",
+                 "check_bilingual_pairs", "check_jsonld_version", "check_skill_inventory"]
+        mocks = {n: unittest.mock.Mock(return_value=0) for n in names}
+        with unittest.mock.patch.multiple(validate_repo, **mocks), unittest.mock.patch("sys.stdout"):
+            validate_repo.main()
+        for n, m in mocks.items():   # 断言持有的 mock：with 退出后模块属性已还原
+            m.assert_called(), f"validate_repo.main() 没有调用 {n}"
+
+    def test_validate_skills_main_calls_every_wired_check(self):
+        names = ["check_frontmatter", "check_when_not_to_use", "check_references", "check_md_links",
+                 "check_section_pointers", "check_versions", "check_tracked_files"]
+        mocks = {n: unittest.mock.Mock(return_value=None) for n in names}
+        with unittest.mock.patch.multiple(validate_skills, **mocks), unittest.mock.patch("sys.stdout"):
+            validate_skills.main()
+        for n, m in mocks.items():
+            m.assert_called(), f"validate_skills.main() 没有调用 {n}"
+
+    def test_check_sh_runs_both_validators_and_smoke(self):
+        text = (REPO / "scripts/check.sh").read_text(encoding="utf-8")
+        for needle in ('"$QA_PYTHON" scripts/validate_skills.py', '"$QA_PYTHON" scripts/validate_repo.py',
+                       "tests/install_smoke.sh", "bash -n install.sh", "node --check .dsh/plugins/qa-skills.js"):
+            self.assertIn(needle, text, needle)
+
+    def test_ci_checks_job_runs_check_sh_without_continue_on_error(self):
+        import yaml
+        workflow = yaml.safe_load((REPO / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+        steps = workflow["jobs"]["checks"]["steps"]
+        self.assertTrue(any("bash scripts/check.sh" in (s.get("run") or "") for s in steps))
+        self.assertFalse(any(s.get("continue-on-error") for s in steps))
+
+
+class PayloadShapeTests(unittest.TestCase):
+    """skills/ 是随安装器整体复制的发布载荷：合并残留 / 临时文件 / 二进制 / 套娃 SKILL.md 不得入库。
+
+    触发场景（2026-11-30 变异审计）：这四类文件被 git add 后两个校验器、公开 unittest、安装冒烟
+    全部照绿，并且实测随安装器进入目标目录；白名单在 skills/ 内只判前缀。
+    """
+
+    def test_junk_files_under_skills_flagged(self):
+        for f in ("skills/qa/scratch.tmp", "skills/core/evidence.md.orig", "skills/bug-analysis/SKILL.md.rej",
+                  "skills/core/scripts/blob.pyc", "skills/api-testing/debug.log", "skills/qa/.DS_Store"):
+            self.assertIsNotNone(validate_skills.payload_shape_error(f), f)
+
+    def test_nested_skill_md_flagged(self):
+        self.assertIsNotNone(validate_skills.payload_shape_error("skills/qa/vendor/mini-helper/SKILL.md"))
+
+    def test_legit_payload_and_non_payload_paths_pass(self):
+        for f in ("skills/qa/SKILL.md", "skills/core/SKILL.md", "skills/core/scripts/case_lint.py",
+                  "skills/test-case-writing/templates/markmap_template.md", "README.md",
+                  "scripts/check.sh", "tests/x.py"):
+            self.assertIsNone(validate_skills.payload_shape_error(f), f)
+
+    def test_binary_flagged(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "skills/core/scripts/blob.bin"
+            p.parent.mkdir(parents=True)
+            p.write_bytes(b"\x89PNG\x00\x00\x00")
+            self.assertIn("二进制", validate_skills.payload_shape_error("skills/core/scripts/blob.bin", root=td))
 
 
 class RepoSelfCheckTests(unittest.TestCase):
