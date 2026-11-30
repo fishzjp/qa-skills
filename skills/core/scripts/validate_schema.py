@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test Case Schema 校验器（markmap ↔ schema.yaml 一致性）+ 测试策略类型域校验（V1–V5 + 覆盖门禁）.
+"""Test Case Schema 校验器（markmap ↔ schema.yaml 一致性）+ 测试策略类型域校验（V1–V6 + 覆盖门禁）.
 
 模式一（用例 Schema，配套 core/schema-extraction.md，抽取 / 修订重抽后运行）：
 
@@ -362,7 +362,7 @@ def check_risk_coverage(cases, strategy_md_path, errors, warnings):
                       "（证据链最后一环断裂——要么补用例挂 ref，要么经预算裁决降级并留痕）")
 
 
-# ---------- 模式二：测试策略类型域校验（V1–V5，配套 core/test-type-matrix.md） ----------
+# ---------- 模式二：测试策略类型域校验（V1–V6，配套 core/test-type-matrix.md） ----------
 
 TYPE_AXES = ["performance", "security_business", "reliability", "concurrency",
              "compatibility", "accessibility", "visual", "i18n", "migration",
@@ -374,7 +374,46 @@ DEPTHS = {"full", "standard", "light"}
 NON_WEB_API_RE = re.compile(
     r"非\s*[-/·、\s]*[Ww]eb|非\s*[-/·、\s]*API|无\s*[-/·、\s]*[Ww]eb|无\s*[-/·、\s]*API"
     r"|不是\s*[Ww]eb|不是\s*API|命令行|CLI|桌面|离线|纯库|无网络|无界面")
-FLOW_LINE_RE = re.compile(r"^[ \t]*(\w+):[ \t]*\{(.+)\}[ \t]*$", re.M)
+FLOW_LINE_RE = re.compile(r"^[ \t]*([\w-]+):[ \t]*\{(.+)\}[ \t]*$")
+# `}` 之后还有非注释内容（非法 YAML）。单独识别：否则这一行会被 flow / 块式两个分支
+# 互相让给对方后静默消失，随后以「V1 轴缺失」的面目报在别的方向上
+FLOW_TAIL_RE = re.compile(r"^[ \t]*([\w-]+):[ \t]*\{.*\}[ \t]*(\S.*)$")
+
+
+def _cut_trailing_comment(line):
+    """按 YAML 语义剥行尾注释：只在引号外、且位于行首或空白之后的 # 才是注释起点。
+
+    引号内的 # 是值的一部分（signals: ["需求 4.2 # SLA"]）；双引号内的转义（\\\\"）不闭合引号。
+    SKILL.md 示例的轴行带行尾说明注释，模型照抄后此前整行不被识别。
+    """
+    quote = None
+    i = 0
+    while i < len(line):
+        c = line[i]
+        if quote:
+            if quote == '"' and c == "\\":
+                i += 2
+                continue
+            if c == quote:
+                quote = None
+        elif c in "\"'":
+            quote = c
+        elif c == "#" and (i == 0 or line[i - 1] in " \t"):
+            return line[:i]
+        i += 1
+    return line
+
+
+def _axis_id_hint(name):
+    """未知轴 id 的修正提示：连字符 / 大小写变体直接给出正确写法，其余给最近似的合法轴。"""
+    import difflib
+    norm = name.lower().replace("-", "_")
+    if norm in KNOWN_AXES:
+        return f"——轴 id 须用下划线小写，应写作 '{norm}'"
+    close = difflib.get_close_matches(norm, sorted(KNOWN_AXES), n=1, cutoff=0.6)
+    if close:
+        return f"——疑似想写 '{close[0]}'；合法轴 id 以 core/test-type-matrix.md 各轴小节标题为准"
+    return "——容器下只允许写轴条目，说明文字请放到 rationale 或正文"
 
 
 def parse_flow_map(inner):
@@ -408,7 +447,10 @@ KNOWN_AXES = set(TYPE_AXES) | set(FUNCTIONAL_AXES)
 CONTAINER_RE = re.compile(r"^([ \t]*)(functional_scope|type_scope):[ \t]*$", re.M)
 
 
-def _parse_block_axes(block):
+AXIS_KEY_RE = re.compile(r"^([\w-]+):\s*(.*)$")
+
+
+def _parse_block_axes(lines, taken, problems, unknown, broken=None):
     """解析块式（多行）轴条目：functional_scope / type_scope 容器下的直接子键。
 
     块式是 yaml 的自然写法，语义与单行 flow 完全等价（2026-11-09 起接受）：
@@ -417,9 +459,13 @@ def _parse_block_axes(block):
           rationale: "无 SLA"
           scanned:
             - "需求信号未命中(G)"
+    入参 lines 须已剥行尾注释（容器行带 `# 说明` 时，此前整段容器不被识别、块式轴全丢）。
     返回 [(轴名, kv)]；子键缩进以容器后首个非空行为准，遇同级或更浅缩进即结束。
+
+    taken = 已由 flow 分支记录的行号（容器内的单行 flow 不重复计，否则误报重复轴）。
+    unknown 收集容器下的未知键：写错的轴 id（如 security-business）此前被两个分支
+    互相让掉，最终只报「V1 轴缺失: security_business」——错在别处却指向缺失。
     """
-    lines = block.split("\n")
     out = []
     i = 0
     while i < len(lines):
@@ -427,13 +473,14 @@ def _parse_block_axes(block):
         if not m:
             i += 1
             continue
+        container = m.group(2)
         container_indent = len(m.group(1))
         i += 1
         child_indent = None
         while i < len(lines):
             line = lines[i]
             stripped = line.strip()
-            if not stripped or stripped.startswith("#"):
+            if not stripped:
                 i += 1
                 continue
             indent = len(line) - len(line.lstrip())
@@ -444,14 +491,26 @@ def _parse_block_axes(block):
             if indent != child_indent:
                 i += 1
                 continue
-            cm = re.match(r"^([\w-]+):\s*(.*)$", stripped)
+            cm = AXIS_KEY_RE.match(stripped)
             if not cm:
                 i += 1
                 continue
             name, inline = cm.group(1), cm.group(2).strip()
-            if inline.startswith("{"):
-                # 容器内的单行 flow 条目：由 parse_axis_entries 的 flow 分支统一处理，
+            if name not in KNOWN_AXES:
+                unknown.setdefault(name, container)
+            if i in taken:
+                # 容器内的单行 flow 条目：已由 parse_axis_entries 的 flow 分支记录，
                 # 这里跳过，否则同一轴会被计两次（flow + block → 误报重复轴）
+                i += 1
+                continue
+            if inline.startswith("{"):
+                # flow 分支没认出的 `{` 行：`}` 之后有多余内容（非法 YAML）或轴 id 写错
+                tail = FLOW_TAIL_RE.match(line)
+                if tail and name in KNOWN_AXES:
+                    problems.append(
+                        f"V1 {name}: 单行 flow 的 `}}` 之后有多余内容「{tail.group(2).strip()[:40]}」，"
+                        "该行无法解析——说明请写成以 # 开头的行尾注释或独立一行")
+                    broken.add(name)
                 i += 1
                 continue
             kv = {}
@@ -499,25 +558,35 @@ def _parse_block_axes(block):
     return out
 
 
-def parse_axis_entries(block):
+def parse_axis_entries(block, problems=None, unknown=None, broken=None):
     """两域 scope 的轴条目统一视图：flow 与块式都接受，返回 {轴名: {"kv", "styles"}}。
 
     styles 出现多次 = 同一轴重复决策（V1 报错）；kv 合并两类写法的键值。
+    行尾注释按 YAML 语义剥除后再匹配（引号内的 # 不算注释）；容器下写错的轴 id 记入
+    unknown，problems 收集「`}` 之后有多余内容」这类无法解析的行——两者由调用方并入 V1。
     """
+    problems = [] if problems is None else problems
+    unknown = {} if unknown is None else unknown
+    broken = broken if broken is not None else set()   # 行形态导致无法解析的轴：已单独报错，调用方不再重复报「轴缺失」
     entries = {}
-    for m in FLOW_LINE_RE.finditer(block):
-        name = m.group(1)
-        if name not in KNOWN_AXES:
+    lines = [_cut_trailing_comment(l) for l in block.split("\n")]
+    taken = set()
+    for no, line in enumerate(lines):
+        m = FLOW_LINE_RE.match(line)
+        if not m or m.group(1) not in KNOWN_AXES:
             continue
-        e = entries.setdefault(name, {"kv": {}, "styles": []})
+        e = entries.setdefault(m.group(1), {"kv": {}, "styles": []})
         e["kv"].update(parse_flow_map(m.group(2)))
         e["styles"].append("flow")
-    for name, kv in _parse_block_axes(block):
+        taken.add(no)
+    for name, kv in _parse_block_axes(lines, taken, problems, unknown, broken):
         if name not in KNOWN_AXES:
             continue
         e = entries.setdefault(name, {"kv": {}, "styles": []})
         e["kv"].update(kv)
         e["styles"].append("block")
+    for name, container in sorted(unknown.items()):
+        problems.append(f"V1 未知轴 '{name}'（{container} 下）{_axis_id_hint(name)}")
     return entries
 
 
@@ -596,11 +665,18 @@ def validate_strategy(path, repo_root=None):
             "V6 缺范围假设声明（scope_assumption）——本策略限于系统级黑盒、单元/集成测试属开发侧职责、"
             "结论以此为前提；该声明决定报告结论的适用边界，请补一行（结构化字段或等价散文）")
 
-    entries = parse_axis_entries(block)
+    problems, unknown, broken = [], {}, set()
+    entries = parse_axis_entries(block, problems, unknown, broken)
+    errors.extend(problems)
+    # 连字符 / 大小写变体的轴 id：缺失报错里点名文件里的实际写法，别让人对着「缺失」找不出原因
+    misspelled = {k.lower().replace("-", "_"): k for k in unknown}
     for axis in TYPE_AXES:
         entry = entries.get(axis)
         if not entry:
-            errors.append(f"V1 轴缺失: {axis}（十轴必答；单行 flow 与块式书写均可，推荐 flow）")
+            if axis in broken:
+                continue   # 已按「行无法解析」单独报错，不再叠加一条「轴缺失」
+            hint = f"（文件中写的是 '{misspelled[axis]}'，轴 id 须用下划线小写）" if axis in misspelled else ""
+            errors.append(f"V1 轴缺失: {axis}{hint}（十轴必答；单行 flow 与块式书写均可，推荐 flow）")
             continue
         if len(entry["styles"]) > 1:
             errors.append(f"V1 {axis}: 出现 {len(entry['styles'])} 次——每轴只允许一处决策，重复轴请合并")
@@ -758,7 +834,7 @@ def main(argv=None):
             print(f"  ✗ {e}")
         for w in warnings:
             print(f"  ⚠ {w}")
-        verdict = "✅ 类型域决策校验通过（V1–V5 + 终态留痕）" if not errors else f"✗ {len(errors)} 个错误"
+        verdict = "✅ 类型域决策校验通过（V1–V6 + 终态留痕）" if not errors else f"✗ {len(errors)} 个错误"
         print(f"{verdict}: {p.name}")
         return 1 if errors else 0
 

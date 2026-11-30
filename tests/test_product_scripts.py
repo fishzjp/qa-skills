@@ -114,6 +114,193 @@ class ValidateSchemaNoPyyamlTests(unittest.TestCase):
         self.assertIn("pip install pyyaml", out)
 
 
+TEN_AXES_FLOW = """test_strategy:
+  type_scope:
+    performance: { decision: include, depth: light, signals: ["s"] }
+    security_business: { decision: include, depth: light, signals: ["s"] }
+    reliability: { decision: include, depth: light, signals: ["s"] }
+    concurrency: { decision: include, depth: light, signals: ["s"] }
+    compatibility: { decision: include, depth: light, signals: ["s"] }
+    accessibility: { decision: include, depth: light, signals: ["s"] }
+    visual: { decision: include, depth: light, signals: ["s"] }
+    i18n: { decision: include, depth: light, signals: ["s"] }
+    migration: { decision: include, depth: light, signals: ["s"] }
+    contract_integration: { decision: include, depth: light, signals: ["s"] }
+  depth_budget:
+    full_axes: []
+    budget_review: { headless: 未决, 依据: 保守裁剪 }
+"""
+
+TEN_AXES_BLOCK = """test_strategy:
+  type_scope:
+    performance:
+      decision: include
+      depth: light
+      signals: ["s"]
+    security_business:
+      decision: include
+      depth: light
+      signals: ["s"]
+    reliability:
+      decision: include
+      depth: light
+      signals: ["s"]
+    concurrency:
+      decision: include
+      depth: light
+      signals: ["s"]
+    compatibility:
+      decision: include
+      depth: light
+      signals: ["s"]
+    accessibility:
+      decision: include
+      depth: light
+      signals: ["s"]
+    visual:
+      decision: include
+      depth: light
+      signals: ["s"]
+    i18n:
+      decision: include
+      depth: light
+      signals: ["s"]
+    migration:
+      decision: include
+      depth: light
+      signals: ["s"]
+    contract_integration:
+      decision: include
+      depth: light
+      signals: ["s"]
+  depth_budget:
+    full_axes: []
+"""
+
+
+def _strategy_errors(yaml_block):
+    """把 yaml 块写成临时策略文件并返回 (退出码, 错误列表)。"""
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "测试策略.md"
+        p.write_text(f"# 测试策略\n\n```yaml\n{yaml_block}```\n", encoding="utf-8")
+        errors, _ = validate_schema.validate_strategy(p)
+        return validate_schema.main([str(p)]), errors
+
+
+class StrategyParserLineFormTests(unittest.TestCase):
+    """策略 yaml 的行形态不得让轴"静默消失"——消失后的报错会指向别处。
+
+    触发场景（2026-11-30 审计实测）：test-strategy SKILL.md 的 Schema 示例里，
+    performance 行尾带 `# 该文件须真实存在` 注释、type_scope 容器行尾带说明注释。
+    校验器的 flow 正则锚定行尾、容器正则要求冒号即行尾，两者都认不出带行尾注释的行：
+    flow 轴被两个解析分支互相让给对方后丢失，容器被跳过则整段块式轴全丢。
+    示例原样过自己的门禁会报「V1 轴缺失: performance」——轴明明在，错却指向别处。
+    """
+
+    def test_flow_axis_with_trailing_comment_is_parsed(self):
+        block = TEN_AXES_FLOW.replace(
+            'performance: { decision: include, depth: light, signals: ["s"] }',
+            'performance: { decision: include, depth: light, signals: ["s"] }   # 压测待环境')
+        rc, errors = _strategy_errors(block)
+        self.assertEqual((rc, errors), (0, []))
+
+    def test_container_line_with_trailing_comment_keeps_flow_axes(self):
+        rc, errors = _strategy_errors(TEN_AXES_FLOW.replace(
+            "type_scope:", "type_scope:                  # 类型域：十轴全轴必答"))
+        self.assertEqual((rc, errors), (0, []))
+
+    def test_container_line_with_trailing_comment_keeps_block_axes(self):
+        """块式 + 容器行尾注释：此前十个类型轴全部报缺失（11 个错误，全部指错方向）。"""
+        rc, errors = _strategy_errors(TEN_AXES_BLOCK.replace(
+            "type_scope:", "type_scope:   # 类型域：十轴全轴必答"))
+        self.assertEqual((rc, errors), (0, []))
+
+    def test_hash_inside_quotes_is_not_a_comment(self):
+        rc, errors = _strategy_errors(TEN_AXES_FLOW.replace(
+            'signals: ["s"] }',
+            'signals: ["需求 4.2 # SLA 500ms"] }   # 行尾注释', 1))
+        self.assertEqual((rc, errors), (0, []))
+
+    def test_prose_after_flow_map_is_reported_not_dropped(self):
+        """`}` 之后是非注释文字（非法 YAML）：必须报出该轴，不能静默丢成「轴缺失」。"""
+        rc, errors = _strategy_errors(TEN_AXES_FLOW.replace(
+            'performance: { decision: include, depth: light, signals: ["s"] }',
+            'performance: { decision: include, depth: light, signals: ["s"] } 这是压测'))
+        self.assertEqual(rc, 1)
+        self.assertTrue(any("performance" in e and "多余内容" in e for e in errors), errors)
+        self.assertFalse(any("轴缺失: performance" in e for e in errors), errors)
+
+
+class StrategyUnknownAxisDiagnosticsTests(unittest.TestCase):
+    """轴 id 写错时要报「写错的那个键」，不能只报「某个轴缺失」。"""
+
+    def test_hyphenated_axis_id_is_named_in_error(self):
+        """矩阵小节标题写作 security-business，校验器只认 security_business（实测唯一的连字符出处）。"""
+        block = TEN_AXES_FLOW.replace("security_business:", "security-business:")
+        rc, errors = _strategy_errors(block)
+        self.assertEqual(rc, 1)
+        self.assertTrue(any("security-business" in e for e in errors), errors)
+
+    def test_hyphenated_axis_id_in_block_style_is_named_in_error(self):
+        block = TEN_AXES_BLOCK.replace("security_business:", "security-business:")
+        rc, errors = _strategy_errors(block)
+        self.assertEqual(rc, 1)
+        self.assertTrue(any("security-business" in e for e in errors), errors)
+
+    def test_unknown_key_under_container_is_reported(self):
+        block = TEN_AXES_FLOW.replace("  depth_budget:", "    performence: { decision: exclude }\n  depth_budget:")
+        rc, errors = _strategy_errors(block)
+        self.assertEqual(rc, 1)
+        self.assertTrue(any("performence" in e for e in errors), errors)
+
+    def test_non_axis_flow_map_outside_containers_is_not_flagged(self):
+        """scope 块里的 budget_review 等非轴 flow 映射是合法内容，不得被当成未知轴。"""
+        rc, errors = _strategy_errors(TEN_AXES_FLOW)
+        self.assertEqual((rc, errors), (0, []))
+
+    def test_real_missing_axis_is_still_reported(self):
+        """负对照：真缺轴照旧报缺失（修复不得吞掉真问题）。"""
+        block = "\n".join(l for l in TEN_AXES_FLOW.split("\n") if not l.strip().startswith("migration:"))
+        rc, errors = _strategy_errors(block)
+        self.assertEqual(rc, 1)
+        self.assertTrue(any("V1 轴缺失: migration" in e for e in errors), errors)
+
+
+class StrategySkillExampleSelfGateTests(unittest.TestCase):
+    """SKILL.md 里的 Schema 示例必须能过自己的门禁（示例是模型照抄的模板）。"""
+
+    def _skill_example_block(self):
+        text = (REPO / "skills" / "test-strategy" / "SKILL.md").read_text(encoding="utf-8")
+        import re
+        blocks = [b for b in re.findall(r"```yaml\n(.*?)```", text, re.S) if "test_strategy:" in b]
+        self.assertTrue(blocks, "SKILL.md 中找不到 Schema 示例 yaml 块")
+        return blocks[0]
+
+    def test_example_passes_strategy_gate(self):
+        block = self._skill_example_block()
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            (td / "测试策略.md").write_text(f"# 测试策略\n\n```yaml\n{block}```\n", encoding="utf-8")
+            # 示例的 performance 轴引用移交包，V5 要求该文件真实存在——按示例说明一并落盘
+            (td / "专项移交_性能_20260901.yaml").write_text("axis: performance\n", encoding="utf-8")
+            errors, _ = validate_schema.validate_strategy(td / "测试策略.md")
+            rc = validate_schema.main([str(td / "测试策略.md")])
+        self.assertEqual((rc, errors), (0, []))
+
+    def test_example_is_valid_yaml_for_a_standard_parser(self):
+        """示例须能被标准 YAML 解析器读取（下游任何 yaml.safe_load 都不该在示例写法上炸）。"""
+        import re
+        block = self._skill_example_block()
+        code = "\n".join(line for line in block.split("\n") if not line.strip().startswith("#"))
+        code = re.sub(r"[ \t]+#.*$", "", code, flags=re.M)   # 去掉行尾注释后再解析
+        try:
+            import yaml
+        except ImportError:  # pragma: no cover
+            self.skipTest("PyYAML 缺失")
+        doc = yaml.safe_load(code)
+        self.assertEqual(len(doc["test_strategy"]["type_scope"]), 10)
+
+
 # 风险覆盖门禁（V4-终态留痕）曾对 risk-model.md §4 权威 Risk Map 格式整块失效：
 # id 与 level 分行书写时逐行启发式提取为空 → 门禁静默放行（全绿通过）。
 # 以下用例锚定该失败形态：跨行 yaml 记录、行内同现表格、extract 为空告警、

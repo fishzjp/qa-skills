@@ -18,7 +18,7 @@
      中文产物名与代码块内示例不在校验范围
   6. 禁止跨 skill 引用：任何 skill 的文件不得引用兄弟 skill 目录内的文件——
      被多 skill 消费的方法/格式/规则一律下沉 core/（skill 自包含红线）
-  7. 各 SKILL.md frontmatter 的 version 必须与 package.json 一致（三处同步的机械防线）
+  7. 各 SKILL.md frontmatter 的 version ↔ package.json version ↔ CHANGELOG 同名定版小节三处同步（机械防线）
   8. eval/harness/*.json 与 eval/golden/*/annotation.json 必须是合法 JSON
   9. 产品自包含：skills/ 内不得引用 eval/ 等本地评测链路路径（公开分发面 = skills 产品本体）
  10. 跟踪面白名单：git 跟踪的每个文件必须落在白名单内（根目录既有文件 + 产品目录前缀）——

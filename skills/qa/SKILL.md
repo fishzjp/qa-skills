@@ -26,7 +26,7 @@ description: "End-to-end QA entry: \"test this feature fully\" orchestrates requ
 - **每个阶段运行在独立上下文中**（宿主支持子会话/子代理时）：只加载当前阶段 skill 的 SKILL.md + 按需 references + 上一阶段的落盘产物文件；任一时刻活跃指令 ≤ 1–2 个 skill（当前阶段 + 本编排）
 - **主会话只持有流水线状态**：阶段清单、各产物文件路径、检查点状态——不加载任何阶段 skill 的领域知识
 - **降级路径**：宿主不支持子会话、或用户在单会话内手动走流水线时，退化为**顺序会话 + 落盘文件衔接**——正确性不受影响（状态全在文件里），损失的只是上下文卫生
-- **反模式**：单会话内顺序累加加载全部 SKILL.md（9 个 × 数百行指令同时在场）
+- **反模式**：单会话内顺序累加加载全部 SKILL.md（13 个 × 数百行指令同时在场）
 - **注入式形态的例外**：预注入部署（评测或宿主一次性注入全部指令）下本节隔离机制不存在——此时**靠阶段顺序防串扰**：任一时刻只执行当前阶段的指令，其余在场文件视为未加载；"文件即流水线状态"的原则两形态通用（双形态声明见 `../core/evidence.md` 第 6 节）
 
 ## 流水线与落盘产物（文件即流水线状态）
@@ -65,7 +65,7 @@ description: "End-to-end QA entry: \"test this feature fully\" orchestrates requ
 续跑先读 `{项目}/流水线状态.md`：**未决区存在用户已回填的裁决时，先按裁决增量修订受影响阶段的产物**（更新需求模型假设、在 `budget_review` 补 `approved_by: 用户` 等——不重跑阶段），再按下述判据续跑；未回填的未决项维持保守分支并保持未决标记，不得当作已裁决。然后检查 `{项目}/` 下已有哪些落盘产物，从**最后一个完整阶段之后**继续，不重做已完成阶段。**阶段完成判据**（阶段 3/4 产物同名，凭判据区分，不凭文件存在性猜测）：
 
 - 阶段 1：`需求模型.md` 存在
-- 阶段 2：`测试策略.md` 存在且 `../core/scripts/validate_schema.py` V1–V5 通过（type_scope 含 handoff/blocked 轴或外部执行器时，对应 `专项移交_{轴}_{日期}.yaml` 应已生成）
+- 阶段 2：`测试策略.md` 存在且 `../core/scripts/validate_schema.py` V1–V6 通过（type_scope 含 handoff/blocked 轴或外部执行器时，对应 `专项移交_{轴}_{日期}.yaml` 应已生成）
 - 阶段 3：用例双轨落盘、`../core/scripts/case_lint.py {用例markmap}` 无错误（退出码 0）且 `../core/scripts/validate_schema.py {用例markmap} {测试用例.schema.yaml}` 通过（**必须双文件参数**——单参数会被当成测试策略校验，报「未找到 type_scope」这种与用例无关的错）
 - 阶段 4：用例文件末尾含**独立审查记录节**——标题括号内**首个 token** 为 `test-case-review`（「## 审查记录（test-case-review {日期}）」；机器口径 = `../core/scripts/case_lint.py` 的 `is_independent_review_heading()`）、修订后 `case_lint.py` 仍无错误且 Schema 已重新抽取校验——阶段 3 写时自审节（标题以 `test-case-writing 写时自审` 开头）不算数（那是阶段 3 的完成标志；归属不明的裸「审查记录」标题会被 case_lint E9 拦截，区分三者防续跑时静默跳过独立审查）
 - 阶段 5：`测试报告_{来源}_{日期}.md`（自动路径）或 `手动执行记录_{日期}.md`（手动路径）落盘
