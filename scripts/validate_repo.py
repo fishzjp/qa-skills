@@ -372,6 +372,25 @@ def check_skill_inventory(root, names, errors):
     if text is not None:
         _flag_count(errors, ".dsh/plugins/qa-skills.js", text, r"(\d+) 个测试技能", n)
         checks += 1
+
+    # 8) skills.sh.json：仓库页分组配置——每个 skill 恰好出现在一个分组里；core 是依赖单元，
+    #    不分组（notGrouped: bottom 让它排在页尾的 Other skills）。语法错误由 JSON 门报
+    p = root / "skills.sh.json"
+    if p.is_file():
+        try:
+            cfg = json.loads(p.read_text(encoding="utf-8-sig"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            cfg = None
+        if isinstance(cfg, dict):
+            listed = [s for g in cfg.get("groupings") or [] if isinstance(g, dict)
+                      for s in (g.get("skills") or [])]
+            _flag_names(errors, "skills.sh.json", set(map(str, listed)), expected, "分组配置")
+            dup = sorted({str(s) for s in listed if listed.count(s) > 1})
+            if dup:
+                errors.append(f"skills.sh.json: {dup} 出现在多个分组（skills.sh 只取首个分组）")
+            if "core" in listed:
+                errors.append("skills.sh.json: core 是依赖单元，不应列入分组（保持 notGrouped 置底）")
+            checks += 1
     return checks
 
 

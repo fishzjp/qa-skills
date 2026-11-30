@@ -372,6 +372,8 @@ MINI_REPO = {
     ".github/ISSUE_TEMPLATE/bug_report.yml": ("body:\n- type: dropdown\n  id: area\n  attributes:\n    options:\n"
                                               "    - alpha（编排）\n    - beta / 其他 skill\n"),
     ".dsh/plugins/qa-skills.js": "/**\n * 2 个测试技能 + core/\n */\n",
+    "skills.sh.json": ('{"$schema": "https://skills.sh/schemas/skills.sh.schema.json", "notGrouped": "bottom", '
+                       '"groupings": [{"title": "All", "skills": ["alpha", "beta"]}]}'),
 }
 
 
@@ -461,6 +463,16 @@ class SkillInventoryTests(unittest.TestCase):
     def test_dsh_header_count_flagged(self):
         errs = self._errors((".dsh/plugins/qa-skills.js", lambda t: t.replace("2 个测试技能", "12 个测试技能")))
         self.assertTrue(any("qa-skills.js" in e and "写的是 12" in e for e in errs), errs)
+
+    def test_skills_sh_groupings_cover_each_skill_once(self):
+        """skills.sh 仓库页分组：漏掉新 skill、重复、把 core 列进去都要报。"""
+        rel = "skills.sh.json"
+        errs = self._errors((rel, lambda t: t.replace('"alpha", "beta"', '"beta"')))
+        self.assertTrue(any("skills.sh.json" in e and "缺少 skill ['alpha']" in e for e in errs), errs)
+        errs = self._errors((rel, lambda t: t.replace('"beta"', '"beta", "beta"')))
+        self.assertTrue(any("skills.sh.json" in e and "出现在多个分组" in e for e in errs), errs)
+        errs = self._errors((rel, lambda t: t.replace('"beta"', '"beta", "core"')))
+        self.assertTrue(any("core 是依赖单元" in e for e in errs), errs)
 
     def test_missing_statement_file_and_empty_inventory_flagged(self):
         for rel, content in MINI_REPO.items():

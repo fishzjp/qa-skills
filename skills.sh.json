@@ -1,0 +1,26 @@
+{
+  "$schema": "https://skills.sh/schemas/skills.sh.schema.json",
+  "notGrouped": "bottom",
+  "groupings": [
+    {
+      "title": "Plan and design",
+      "description": "Clarify the requirement, decide what to test, then write and review executable test cases.",
+      "skills": ["requirement-analysis", "test-strategy", "test-case-writing", "test-case-review"]
+    },
+    {
+      "title": "Execute",
+      "description": "Run Web E2E, API and exploratory testing, and evaluate AI features.",
+      "skills": ["automated-e2e-testing", "api-testing", "exploratory-testing", "ai-system-testing"]
+    },
+    {
+      "title": "Analyze and govern",
+      "description": "Find root causes, scope regression, govern flaky tests and keep project QA knowledge.",
+      "skills": ["bug-analysis", "regression-testing", "test-reliability", "qa-memory"]
+    },
+    {
+      "title": "Orchestrate",
+      "description": "Run the whole pipeline from requirement to report, with human decision checkpoints.",
+      "skills": ["qa"]
+    }
+  ]
+}

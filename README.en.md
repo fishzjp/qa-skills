@@ -281,6 +281,7 @@ install.sh    Repository installer (copy or symlink)
 uninstall.sh  Corresponding uninstaller
 index.html    Landing-page source
 llms.txt      Machine-readable product summary
+skills.sh.json  skills.sh repo-page grouping (display only)
 ```
 
 Design, planning and evaluation resources (`docs/`, `eval/`, etc.) are maintained locally and are not distributed with the public repository.

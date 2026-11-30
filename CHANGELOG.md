@@ -40,6 +40,7 @@
 - **`examples/README.md` 写明示例产自历史版本**：五组「有 Skill 版」都早于现行模板与校验规则，README 此前只说数字是历史的、没说格式也是历史的，把示例当范本会被带偏。新增一段逐项列出差异（用例示例的「FAQ 与非目标验证」模块、API 示例仅 1 处参数化且无自清理 / 越权 / 并发、E2E 示例的 `networkidle` 与未随附的 `./helpers` / `../constants`、全流程示例的类型范围表是编排层示意）。同一文件对 API 一组的两条描述与文件不符——「参数化铺开」实为 1 处，「鉴权与清理链路不完整」只写在无 Skill 版，而有 Skill 版同样没有自清理与越权用例——按文件实况改写。
 - **落地页三处**：「0.88 测试类型查全率」补首轮小样本口径（5 个类型决策任务、最弱模型 n=3），与 README 一致；细字说明里早期主模型的覆盖增益与「v0.9.0 增益快照」并排，易被读成同一轮，补「不同轮次、另一轮弱模型实验」；演示卡「已记录你的决定 → decisions.yaml」指向任何 skill 都不产出的文件名，改为真实载体。浏览器冒烟通过。
 - **RELEASING 安装矩阵补 dsh 行**：README 称 dsh「有端到端实测记录」并把读者指向该矩阵，矩阵此前没有 dsh 行。按 CHANGELOG 0.5.1 的实测记录补行，含当时发现的弱模型 `../` 相对路径解析抖动。
+- **新增 `skills.sh.json`（P3，展示层）**：skills.sh 把 `core/` 当成第 14 个 skill 混排在仓库页，并计入页面摘要（行业对标实测：core 的安装量与各 skill 相当，说明多数人是全量安装，但单看页面会误以为它是一个可触发的 skill）。按 skills.sh 官方配置把 13 个 skill 按流水线阶段分为四组（Plan and design / Execute / Analyze and govern / Orchestrate），`notGrouped: bottom` 让 `core` 排在页尾的 Other skills。文件经官方 JSON Schema 校验通过；只影响 skills.sh 页面展示，不改变安装行为与任何 SKILL.md。合入默认分支后的下一次安装起生效（skills.sh 在带遥测的安装时后台读取该文件）。清单门同步扩面：分组须恰好覆盖每个 skill 一次、`core` 不得入组；跟踪面白名单、CONTRIBUTING 红线 8、README 结构树与 RELEASING 同步表一并登记。回归测试 1 条（3 个变异）。
 
 ### Benchmark Audit（2026-11-09）：行业对标 + 有效性审计 + RSI 闭环验证（experiment/qa-rsi）
 

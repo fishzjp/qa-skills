@@ -73,6 +73,8 @@ ALLOWED_ROOT_FILES = {
     "install.sh", "llms.txt", "package.json", "uninstall.sh",
     "CONTRIBUTING.en.md", "requirements-dev.txt", ".editorconfig", ".gitattributes",
     # llms.txt：站点根机器可读摘要（AI 引擎/agent 检索面），随 pages.yml 与落地页一同部署
+    # skills.sh.json：skills.sh 仓库页的分组展示配置（仅影响该站展示；一致性由 validate_repo 清单门校验）
+    "skills.sh.json",
 }
 ALLOWED_DIR_PREFIXES = ("skills/", "scripts/", ".github/", ".dsh/", "assets/", "examples/", "tests/")
 

@@ -281,6 +281,7 @@ install.sh    仓库安装器（拷贝或软链）
 uninstall.sh  对应卸载器
 index.html    官网落地页源文件
 llms.txt      机器可读产品摘要
+skills.sh.json  skills.sh 仓库页的分组展示配置（不影响安装）
 ```
 
 设计、规划与评测链路（`docs/`、`eval/` 等）由维护者本地维护，不随公开仓库分发。
