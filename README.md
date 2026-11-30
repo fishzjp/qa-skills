@@ -80,15 +80,15 @@ cd qa-skills
 
 ### 固定版本、升级与回退
 
-默认命令跟随 GitHub 源，不等于锁定最新 Release。需要可重复安装时，使用 Git tag 或固定到具体 commit。以下 v0.9.0 是当前最新 Release，**不含 `main` 此后的改动**：`ai-system-testing` skill、`scripts/verify_install.py`、带回滚与来源标记的安装器、入门练习目前都只在 `main` 上，要等下一次 Release 才进入 tag。
+默认命令跟随 GitHub 源，不等于锁定最新 Release。需要可重复安装时，使用已发布的 Git tag（下例为 v0.10.0，其余版本见 [Releases](https://github.com/fishzjp/qa-skills/releases)）：
 
 ```bash
-git clone --branch v0.9.0 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
+git clone --branch v0.10.0 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
 cd qa-skills-stable
 ./install.sh --target ~/.agents/skills
 ```
 
-需要这些 `main` 上的内容又要固定版本，就完整克隆后固定到 `main` 的某个完整 commit：
+需要 `main` 上尚未发版的改动时，完整克隆后固定到具体 commit：
 
 ```bash
 git clone https://github.com/fishzjp/qa-skills.git qa-skills-stable
@@ -109,7 +109,7 @@ git switch --detach <main 上的完整 commit>
 python3 scripts/verify_install.py ~/.agents/skills
 ```
 
-请从与安装版本相同的 tag/commit 运行校验器；v0.9.0 的 tag 里没有这个脚本（见上）。该检查验证完整单元、辅助文件与 core 引用，不调用模型，也不能证明宿主已装载或输出质量。
+请从与安装版本相同的 tag/commit 运行校验器。该检查验证完整单元、辅助文件与 core 引用，不调用模型，也不能证明宿主已装载或输出质量。
 
 安装目标应包含下方[技能清单](#选择-skill)中的目录及 `core/`，例如 `qa/SKILL.md` 与 `core/executability.md`。**只有仓库 `install.sh` 会额外写入 `qa-skills.VERSION`（版本、commit、安装方式与来源）**，其他方式不能用该文件判断成功与否。
 

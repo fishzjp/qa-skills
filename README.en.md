@@ -80,15 +80,15 @@ To upgrade, run `git pull` and repeat the command. Distribution through the npm 
 
 ### Pin a version, upgrade or roll back
 
-The default command follows the GitHub source; it does not pin the latest Release. For repeatable installation, use a Git tag or pin a specific commit. v0.9.0 below is the current latest Release and **excludes later `main` changes**: the `ai-system-testing` skill, `scripts/verify_install.py`, the installer with rollback and provenance marker, and the walkthrough currently exist only on `main` and reach a tag with the next Release.
+The default command follows the GitHub source; it does not pin the latest Release. For repeatable installation, use a published Git tag (v0.10.0 in the example below; other versions are listed under [Releases](https://github.com/fishzjp/qa-skills/releases)):
 
 ```bash
-git clone --branch v0.9.0 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
+git clone --branch v0.10.0 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
 cd qa-skills-stable
 ./install.sh --target ~/.agents/skills
 ```
 
-If you need those `main`-only changes and still want a fixed version, make a full clone and pin a full commit on `main`:
+For changes on `main` that are not released yet, make a full clone and pin a specific commit:
 
 ```bash
 git clone https://github.com/fishzjp/qa-skills.git qa-skills-stable
@@ -108,7 +108,7 @@ From a clone, verify the host's actual directory. A skills.sh install does not c
 python3 scripts/verify_install.py ~/.agents/skills
 ```
 
-Run the verifier from the same tag/commit used for installation; the v0.9.0 tag does not contain this script (see above). It checks all expected units, helper files and core references; it invokes no model and does not establish host loading or output quality.
+Run the verifier from the same tag/commit used for installation. It checks all expected units, helper files and core references; it invokes no model and does not establish host loading or output quality.
 
 
 The destination should contain the directories in the [skill list](#choose-a-skill) plus `core/`, including `qa/SKILL.md` and `core/executability.md`. **Only the repository's `install.sh` writes `qa-skills.VERSION` (version, commit, installation method and source)**; its absence does not mean another installation method failed.
