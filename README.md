@@ -80,7 +80,7 @@ cd qa-skills
 
 ### 固定版本、升级与回退
 
-默认命令跟随 GitHub 源，不等于锁定最新 Release。需要可重复安装时，使用 Git tag（以下 v0.9.0 是已发布的历史版本，不包含 main 后续修复）：
+默认命令跟随 GitHub 源，不等于锁定最新 Release。需要可重复安装时，使用 Git tag 或固定到具体 commit。以下 v0.9.0 是当前最新 Release，**不含 `main` 此后的改动**：`ai-system-testing` skill、`scripts/verify_install.py`、带回滚与来源标记的安装器、入门练习目前都只在 `main` 上，要等下一次 Release 才进入 tag。
 
 ```bash
 git clone --branch v0.9.0 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
@@ -88,23 +88,32 @@ cd qa-skills-stable
 ./install.sh --target ~/.agents/skills
 ```
 
-切换版本：在完整克隆中 `git fetch --tags`，执行 `git switch --detach <已发布-tag-或完整-commit>`，再重跑安装器；回退同理。先保存本地改动，确认该版本的安装脚本与目标目录归属兼容。旧版没有新安装器的恢复能力。
+需要这些 `main` 上的内容又要固定版本，就完整克隆后固定到 `main` 的某个完整 commit：
 
-当前安装器先全量预检、暂存，再替换；可处理的复制/替换失败会恢复原内容和版本标记。**多目录切换不是整组原子操作，安装时请暂停宿主读取**。断电或 SIGKILL 无法触发回滚；出现 `.qa-skills.lock` 或 `.qa-skills.txn.*` 时，先检查其中 pid 是否仍运行，保留事务目录并按 [恢复说明](./RELEASING.md#安装失败恢复--installation-recovery)处理，不要直接删除备份。已有本框架目录会整体替换，本地自定义请在仓库分支维护。
+```bash
+git clone https://github.com/fishzjp/qa-skills.git qa-skills-stable
+cd qa-skills-stable
+git switch --detach <main 上的完整 commit>
+./install.sh --target ~/.agents/skills
+```
+
+切换版本：上面的 `--depth 1` 是浅克隆，先 `git fetch --tags --unshallow`；然后执行 `git switch --detach <已发布-tag-或完整-commit>`，再重跑安装器；回退同理。先保存本地改动，确认该版本的安装脚本与目标目录归属兼容。旧版没有新安装器的恢复能力。
+
+当前安装器先全量预检、暂存，再替换；可处理的复制/替换失败会恢复原内容和版本标记。**多目录切换不是整组原子操作，安装时请暂停宿主读取**。断电或 SIGKILL 无法触发回滚；出现 `.qa-skills.lock`（内有 pid）或 `.qa-skills.txn.*` 时，先检查 lock 里的 pid 是否仍运行，保留事务目录并按 [恢复说明](./RELEASING.md#安装失败恢复--installation-recovery)处理，不要直接删除备份。已有本框架目录会整体替换，本地自定义请在仓库分支维护。
 
 ### 2. 检查安装与装载
 
-从克隆仓库运行文件级检查（使用宿主的实际目录，skills.sh 安装也适用）：
+从克隆仓库运行文件级检查（使用宿主的实际目录）。skills.sh 安装不会克隆仓库：需要这一步时另行克隆仓库再运行，或跳过它直接做下面的装载确认：
 
 ```bash
 python3 scripts/verify_install.py ~/.agents/skills
 ```
 
-请从与安装版本相同的 tag/commit 运行校验器。该检查验证完整单元、辅助文件与 core 引用，不调用模型，也不能证明宿主已装载或输出质量。
+请从与安装版本相同的 tag/commit 运行校验器；v0.9.0 的 tag 里没有这个脚本（见上）。该检查验证完整单元、辅助文件与 core 引用，不调用模型，也不能证明宿主已装载或输出质量。
 
 安装目标应包含下方[技能清单](#选择-skill)中的目录及 `core/`，例如 `qa/SKILL.md` 与 `core/executability.md`。**只有仓库 `install.sh` 会额外写入 `qa-skills.VERSION`（版本、commit、安装方式与来源）**，其他方式不能用该文件判断成功与否。
 
-按宿主要求刷新技能或新开会话，试一句“请使用 test-strategy，为这个需求制定测试策略”。从宿主的装载记录确认 `test-strategy/SKILL.md` 及所需 `core/` 文件已读取；没有装载记录时，可要求 Agent 列出实际读取的文件路径。仅目录存在不代表触发已成功。
+按宿主要求刷新技能或新开会话，试一句“请使用 test-strategy，为这个需求制定测试策略”。确认方式：直接让 Agent 列出它实际读取的文件路径，核对其中有 `test-strategy/SKILL.md` 及所需 `core/` 文件（宿主提供装载日志时也可从日志核对）。仅目录存在不代表触发已成功。
 
 ### 3. 提供输入，开始测试
 
@@ -154,7 +163,7 @@ PRD / 代码 ──（文档不足时先探索）
    ↓ test-strategy
 测试策略.md + type_scope            ⏸ 预算（触及裁决条件时）
    ↓ test-case-writing → test-case-review
-测试用例_markmap.md + schema.yaml   ⏸ 执行策略
+   测试用例_markmap.md + 测试用例.schema.yaml  ⏸ 执行策略
    ↓ Playwright / API / 手动执行
 执行记录 + 缺陷证据                  ⏸ Bug 定性
    ↓ bug-analysis / regression-testing（按需）

@@ -80,7 +80,7 @@ To upgrade, run `git pull` and repeat the command. Distribution through the npm 
 
 ### Pin a version, upgrade or roll back
 
-The default command follows the GitHub source; it does not pin the latest Release. Use a Git tag for repeatable installation (v0.9.0 below is a published historical version and excludes subsequent main-branch fixes):
+The default command follows the GitHub source; it does not pin the latest Release. For repeatable installation, use a Git tag or pin a specific commit. v0.9.0 below is the current latest Release and **excludes later `main` changes**: the `ai-system-testing` skill, `scripts/verify_install.py`, the installer with rollback and provenance marker, and the walkthrough currently exist only on `main` and reach a tag with the next Release.
 
 ```bash
 git clone --branch v0.9.0 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
@@ -88,23 +88,32 @@ cd qa-skills-stable
 ./install.sh --target ~/.agents/skills
 ```
 
-In a full clone, run `git fetch --tags`, then `git switch --detach <published-tag-or-full-commit>` and repeat the installer. Rollback uses the same process. Save local changes first and check the selected version's installer and ownership rules; older installers lack the new recovery behavior.
+If you need those `main`-only changes and still want a fixed version, make a full clone and pin a full commit on `main`:
 
-The current installer preflights every unit, stages content and restores the previous payload and marker on handled copy/replacement failures. **Switching multiple directories is not atomic as a group; pause host reads during installation.** Power loss or SIGKILL cannot trigger rollback. If `.qa-skills.lock` or `.qa-skills.txn.*` remains, first check whether its pid is running and preserve the transaction backups: see [recovery instructions](./RELEASING.md#安装失败恢复--installation-recovery). Existing project-owned directories are replaced in full; maintain customizations in a repository branch.
+```bash
+git clone https://github.com/fishzjp/qa-skills.git qa-skills-stable
+cd qa-skills-stable
+git switch --detach <full commit on main>
+./install.sh --target ~/.agents/skills
+```
+
+To switch versions: the `--depth 1` clone above is shallow, so run `git fetch --tags --unshallow` first; then run `git switch --detach <published-tag-or-full-commit>` and repeat the installer. Rollback uses the same process. Save local changes first and check the selected version's installer and ownership rules; older installers lack the new recovery behavior.
+
+The current installer preflights every unit, stages content and restores the previous payload and marker on handled copy/replacement failures. **Switching multiple directories is not atomic as a group; pause host reads during installation.** Power loss or SIGKILL cannot trigger rollback. If `.qa-skills.lock` (contains the pid) or `.qa-skills.txn.*` remains, first check whether the pid in the lock is running and preserve the transaction backups: see [recovery instructions](./RELEASING.md#安装失败恢复--installation-recovery). Existing project-owned directories are replaced in full; maintain customizations in a repository branch.
 
 ### 2. Check installation and loading
-From a clone, verify the host's actual directory (also works for skills.sh installs):
+From a clone, verify the host's actual directory. A skills.sh install does not create a clone: clone the repository to run this step, or skip it and go to the loading confirmation below:
 
 ```bash
 python3 scripts/verify_install.py ~/.agents/skills
 ```
 
-Run the verifier from the same tag/commit used for installation. It checks all expected units, helper files and core references; it invokes no model and does not establish host loading or output quality.
+Run the verifier from the same tag/commit used for installation; the v0.9.0 tag does not contain this script (see above). It checks all expected units, helper files and core references; it invokes no model and does not establish host loading or output quality.
 
 
 The destination should contain the directories in the [skill list](#choose-a-skill) plus `core/`, including `qa/SKILL.md` and `core/executability.md`. **Only the repository's `install.sh` writes `qa-skills.VERSION` (version, commit, installation method and source)**; its absence does not mean another installation method failed.
 
-Refresh skills or start a new session as your host requires. Try: “Use test-strategy to plan testing for this requirement.” Check the host's loading trace for `test-strategy/SKILL.md` and the required `core/` files. If no trace is available, ask the agent to list the file paths it actually read. Files on disk alone do not establish that triggering works.
+Refresh skills or start a new session as your host requires. Try: “Use test-strategy to plan testing for this requirement.” To confirm loading, ask the agent to list the file paths it actually read and check that they include `test-strategy/SKILL.md` and the required `core/` files (a host loading log works too). Files on disk alone do not establish that triggering works.
 
 ### 3. Provide input and start testing
 
@@ -154,7 +163,7 @@ PRD / code ── (explore first if documentation is insufficient)
    ↓ test-strategy
 测试策略.md + type_scope            ⏸ budget, when a decision is required
    ↓ test-case-writing → test-case-review
-测试用例_markmap.md + schema.yaml   ⏸ execution strategy
+   测试用例_markmap.md + 测试用例.schema.yaml   ⏸ execution strategy
    ↓ Playwright / API / manual execution
 Execution records + defect evidence ⏸ bug classification
    ↓ bug-analysis / regression-testing (as needed)
