@@ -70,6 +70,50 @@ class ValidateSchemaCliTests(unittest.TestCase):
             self.assertEqual(self._run([md, yml]), 1)
 
 
+BAD_SCHEMA_YAML = """test_cases:
+  - id: TC-09-99
+    title: "创建优惠券 {名称}"
+    priority: P9
+    type: weird
+"""
+
+
+class ValidateSchemaNoPyyamlTests(unittest.TestCase):
+    """无 PyYAML 时模式一不得报绿（门禁缺依赖 = 不能绿）。
+
+    触发场景（2026-11-30 实测）：系统 python3 通常不带 PyYAML，降级 lint 只查引号配对，
+    枚举 / 占位符 / TC 一致性 / 零用例防线全部没跑，却输出「✅ 校验通过」exit 0——
+    一份带 5 处错误的 schema 被放行，agent 据此把闸门当成已通过。
+    """
+
+    def _run_degraded(self, yml_text):
+        import contextlib
+        import io
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as td, mock.patch.dict(sys.modules, {"yaml": None}):
+            td = Path(td)
+            md, yml = td / "case.md", td / "s.yaml"
+            md.write_text(MIN_MARKMAP, encoding="utf-8")
+            yml.write_text(yml_text, encoding="utf-8")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = validate_schema.main([str(md), str(yml)])
+        return rc, buf.getvalue()
+
+    def test_bad_schema_without_pyyaml_is_not_green(self):
+        rc, out = self._run_degraded(BAD_SCHEMA_YAML)
+        self.assertEqual(rc, 1)
+        self.assertNotIn("✅", out)
+        self.assertIn("未安装 PyYAML", out)
+
+    def test_good_schema_without_pyyaml_still_cannot_be_certified(self):
+        """没有解析器就无法证明 schema 合规——合法 schema 同样不得报通过，且提示指向安装而非改文件。"""
+        rc, out = self._run_degraded(GOOD_CASES_YAML)
+        self.assertEqual(rc, 1)
+        self.assertNotIn("✅", out)
+        self.assertIn("pip install pyyaml", out)
+
+
 # 风险覆盖门禁（V4-终态留痕）曾对 risk-model.md §4 权威 Risk Map 格式整块失效：
 # id 与 level 分行书写时逐行启发式提取为空 → 门禁静默放行（全绿通过）。
 # 以下用例锚定该失败形态：跨行 yaml 记录、行内同现表格、extract 为空告警、

@@ -54,7 +54,7 @@ title / steps / expected 等字段值含引号或冒号时必须转义——双�
 
 ## 抽取后校验（强烈建议）
 
-抽取/修订重抽后运行 `../core/scripts/validate_schema.py`（无第三方依赖，路径相对消费本文件的 SKILL.md 所在目录）：
+抽取/修订重抽后运行 `../core/scripts/validate_schema.py`（模式一依赖 PyYAML；路径相对消费本文件的 SKILL.md 所在目录）：
 
 ```bash
 # 基础校验：YAML 可解析（转义纪律）+ TC 编号一致性 + 占位符检查
@@ -67,7 +67,7 @@ python3 ../core/scripts/validate_schema.py 测试用例_markmap.md 测试用例.
   --strategy {项目}/测试策略.md --repo-root {被测仓库根}
 ```
 
-校验说明：零依赖环境下 YAML 解析降级为基础 lint（引号配对 / 裸引号）。`--strategy` 同时核对 risk_ref 是否指涉 Risk Map 中存在的编号（未知名 → 告警提示疑似笔误）。
+校验说明：未安装 PyYAML 时只做引号配对的基础 lint，并**判门禁未执行**（`✗` + 退出码 1，提示 `python3 -m pip install pyyaml`）——枚举、占位符、TC 一致性、零用例防线都要解析器才能检查，此时不得当作通过。`--strategy` 同时核对 risk_ref 是否指涉 Risk Map 中存在的编号（未知名 → 告警提示疑似笔误）。
 
 ## 存量迁移
 

@@ -7,7 +7,8 @@
 
   1. YAML 可解析（转义纪律）——环境装有 PyYAML 时全量解析并检查枚举值；
      未安装时降级为基础 lint（引号配对 / 裸引号），仍能抓住
-     "双引号值内裸放引号" 这类最常见的中断下游消费的解析错误
+     "双引号值内裸放引号" 这类最常见的中断下游消费的解析错误，但判门禁未执行
+     （✗ + 退出码 1，提示安装 PyYAML）——缺依赖不等于通过
   2. TC 编号一致性——schema 中的 id 必须存在于 markmap（孤儿报错），
      markmap 中的编号缺失于 schema（遗漏告警，增量更新场景可接受但需人工确认）
   3. 占位符——title / steps / expected 等字段值出现 {xxx} / <xxx> / 「某某」即报错
@@ -785,8 +786,15 @@ def main(argv=None):
             shared_pres.update(collect_shared_preconditions(doc))
         parsed_ok = True
     except ImportError:
-        warnings.append("未安装 PyYAML，降级为基础 lint（引号配对 / 裸引号），建议 pip install pyyaml")
+        warnings.append("未安装 PyYAML，降级为基础 lint（引号配对 / 裸引号）")
         lint_yaml_basic(yaml_text, errors)
+        # 门禁缺依赖 = 不能绿：降级 lint 只查引号，枚举 / 占位符 / TC 一致性 / 零用例防线
+        # 全部没跑。此前无 PyYAML 仍输出「✅ 校验通过」exit 0，带 5 处错误的 schema 被放行
+        # （2026-11-30 实测，系统 python3 通常不带 PyYAML）。记为错误：agent 看到的是
+        # 「门禁没跑、去装依赖」，不是「schema 有错、去改文件」
+        errors.append("Schema 门禁未执行：未安装 PyYAML，以上仅为引号配对的基础 lint"
+                      "（枚举 / 占位符 / TC 一致性 / 零用例防线均未运行），不构成通过。"
+                      "安装后重跑：python3 -m pip install pyyaml")
     except Exception as e:  # yaml.YAMLError 等
         errors.append(f"YAML 解析失败（检查转义纪律，见 core/schema-extraction.md）: {e}")
 
