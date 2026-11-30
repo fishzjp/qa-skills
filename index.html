@@ -2608,17 +2608,17 @@
       <div class="glass-card stat reveal d3">
         <div class="num">0.<span data-count="88">88</span></div>
         <h3><span class="zh-only">测试类型查全率</span><span class="en-only">Test-type recall</span></h3>
-        <p><span class="zh-only">衡量应测类型是否被识别并纳入决策</span><span class="en-only">How many required test types were included in scope decisions</span></p>
+        <p><span class="zh-only">首轮小样本实测：5 个类型决策任务、最弱模型 n=3——应测类型是否被纳入决策</span><span class="en-only">First-round run: 5 type-decision tasks, weakest model, n=3 — were required test types included in scope decisions</span></p>
         <span class="delta"><span class="zh-only">无技能对照组：0</span><span class="en-only">Without skills: 0</span></span>
       </div>
     </div>
     <p class="fine-print reveal fb zh-only">
       早期主模型实验中，Token 用量约为对照组的 3.3 倍。历史实验的覆盖率增幅为：用例编写 <span class="nb">+8.7pp</span>、<span class="nb">全部任务 +13.2pp</span>、缺陷查找 <span class="nb">+9.7pp</span>。
-      pp 表示百分点；以上结果不构成当前版本或所有模型的效果保证。<a href="https://github.com/fishzjp/qa-skills#实测效果">指标定义与限制</a> · <a href="https://github.com/fishzjp/qa-skills/releases/tag/v0.9.0">v0.9.0 增益快照</a>。
+      pp 表示百分点；各数字来自不同轮次，<a href="https://github.com/fishzjp/qa-skills/releases/tag/v0.9.0">v0.9.0 增益快照</a>是另一轮弱模型实验、数值不同。以上结果不构成当前版本或所有模型的效果保证。<a href="https://github.com/fishzjp/qa-skills#实测效果">指标定义与限制</a>。
     </p>
     <p class="fine-print reveal fb en-only">
       In an early main-model experiment, token usage was about 3.3× the control. Historical coverage gains: case writing <span class="nb">+8.7pp</span>, <span class="nb">all tasks +13.2pp</span>, defect finding <span class="nb">+9.7pp</span>.
-      pp means percentage points. These historical results are not guarantees for the current version or every model. <a href="https://github.com/fishzjp/qa-skills/blob/main/README.en.md#measured-results">Definitions and limits</a> · <a href="https://github.com/fishzjp/qa-skills/releases/tag/v0.9.0">v0.9.0 gain snapshot</a>.
+      pp means percentage points. The numbers come from different rounds; the <a href="https://github.com/fishzjp/qa-skills/releases/tag/v0.9.0">v0.9.0 gain snapshot</a> is a separate, weaker-model experiment with different values. These historical results are not guarantees for the current version or every model. <a href="https://github.com/fishzjp/qa-skills/blob/main/README.en.md#measured-results">Definitions and limits</a>.
     </p>
     <div class="human-in-loop glass-card reveal">
       <div>
@@ -2648,7 +2648,7 @@
           <span class="dd-btn ok"><span class="zh-only">确认建议</span><span class="en-only">Confirm</span></span>
           <span class="dd-btn"><span class="zh-only">请调整建议</span><span class="en-only">Revise proposal</span></span>
         </div>
-        <div class="dd-log"><span class="zh-only">14:32 已记录你的决定 → decisions.yaml<br>后续阶段将按此处理</span><span class="en-only">14:32 decision saved → decisions.yaml<br>Later stages follow this decision</span></div>
+        <div class="dd-log"><span class="zh-only">14:32 已记录你的决定 → 需求模型.md<br>后续阶段将按此处理</span><span class="en-only">14:32 decision saved → requirement model file<br>Later stages follow this decision</span></div>
       </div>
     </div>
   </div>

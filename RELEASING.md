@@ -29,6 +29,7 @@ dsh 用户与其他宿主统一从 GitHub 安装：`./install.sh --target ~/.dsh
 | 3 | Claude Code（`~/.claude/skills`，裸 HOME 沙箱） | 整仓 `--skill '*' -g -a claude-code` | ✅ 12 单元全就位、core 文档在位 | 2026-09-07 C0 批（0.8.0） |
 | 4 | Codex 目标（`-a codex`，裸 HOME 沙箱） | 整仓 `--skill '*'` | ✅ 12 单元落位共享目录 `~/.agents/skills`（CLI 对 Codex 的承载形态，未建 `~/.codex/`）、85 处 `../core/` 引用全通、core 完整 | 2026-09-08 C0 收官批 |
 | 5 | Codex 项目目录（临时项目，本地源） | skills CLI 1.7.4 `--skill '*' --agent codex --yes` | ✅ 13 单元、完整文件与 core 引用通过 | 2026-10-21；`scripts/skills_cli_smoke.py` 可复验，不证明 GitHub 网络拉取或真实宿主触发 |
+| 6 | DeepSeek Harness（dsh，文件路径与当时的 npm 插件路径双轨） | `./install.sh --target ~/.dsh/skills`（当时 11 单元版本） | ✅ 端到端：11 单元识别 / 触发 / markmap + schema 双产物落盘 / `../core/*` 按需加载 / `validate_schema.py` 被调用；同时发现弱模型对 `../` 相对路径解析抖动（一次正确、一次丢 `../`） | 2026-08-27，v0.5.1（CHANGELOG 0.5.1 的 dsh 插件条目）；npm 插件分发已于 2026-10-21 停止 |
 
 网络集成检查与离线检查分开：`python3 scripts/skills_cli_smoke.py` 需要 Node.js 24 和网络，CI 的 Install integration 可手动运行或按周运行；不会进行全局安装或调用模型。
 

@@ -49,7 +49,10 @@ The detailed architecture checklist is in the [Chinese guide](./CONTRIBUTING.md#
 2. Run public checks and update the changelog for user-visible changes.
 3. Keep affected facts aligned across both READMEs, the website and `llms.txt`. Historical metrics must retain their experiment scope and limitations.
 4. Describe the problem, resulting behavior and validation in the PR template.
-5. All required CI must pass. The maintainer runs applicable private evaluations for skill changes and records the result and limits in the PR. Do not claim an unrun evaluation passed.
+5. All required CI must pass; PR labeling is automatic and is not a required check for external forks. The maintainer runs applicable private evaluations for skill changes and records the result and limits in the PR. Do not claim an unrun evaluation passed.
 6. Normal changes use PRs; main does not allow force pushes. The project currently has one maintainer, so no second approval is required by policy.
+7. After merge, the maintainer converges the public version per [RELEASING.md](./RELEASING.md) across the GitHub repository/Releases, skills.sh and the website.
+
+The pre-commit self-check list is in the [Chinese guide](./CONTRIBUTING.md#提交前自检); its key gate commands are `bash scripts/check.sh` above. Skills must also satisfy the [Agent Skills open specification](https://agentskills.io/specification) (`SKILL.md` with `name` and `description` frontmatter).
 
 Contributions are released under [MIT](./LICENSE); bundled third-party fonts retain their [own license](./assets/fonts/OFL.txt). Current distribution uses GitHub/Release, skills.sh and the website; no project npm publication is required.

@@ -8,6 +8,8 @@
 
 > **单任务不构成统计结论。** 全套指标、置信区间与门判定见里程碑版 Release 附带的增益矩阵快照（[Releases](https://github.com/fishzjp/qa-skills/releases)）。逐组判读数字为该次运行的实测，跨 run / 跨模型不可直比。
 
+> **示例产自历史版本，不是格式范本。** 五组「有 Skill 版」都早于现行模板与校验规则：用例示例里有按现行规则应并入功能模块的「FAQ 与非目标验证」模块；API 示例只有 1 处参数化、没有自清理 / 越权 / 并发用例；E2E 示例用了 `networkidle` 等待、引用了未随附的 `./helpers` 与 `../constants`；全流程示例的类型范围表是编排层示意，不是现行十轴 `type_scope` 写法。当前的产出格式以各 `SKILL.md` 与 [core/SKILL.md](../skills/core/SKILL.md) 索引的规范为准；这里保留原样是为了如实展示当时的产出。
+
 ## 怎么读这些示例
 
 1. 先按下表选择与你的任务接近的一组，对照阅读同一部分的无 / 有 Skill 产物。
@@ -49,8 +51,8 @@
 
 同一份 OpenAPI 文档（优惠券接口），产出 pytest 工程代码与配置说明。**这组的最大差距不在覆盖率，在"能不能跑"**：无 Skill 版通过率 0.51，多为环境承接与断言问题；有 Skill 版 0.97。
 
-- **[有 Skill 版](./api-coupon_with-skills.md)**：`common/client.py` 统一封装 + `conftest.py` 环境承接（凭证全部走环境变量）+ 测试文件按"正常创建 / 必填缺失 / 类型错误 / 边界值（name 空白与超长、amount 0 与上限）/ 无效 Token 401"参数化铺开
-- **[无 Skill 版](./api-coupon_without-skills.md)**：有脚本形态，但边界与负向打底不足、鉴权与清理链路不完整
+- **[有 Skill 版](./api-coupon_with-skills.md)**：`common/client.py` 统一封装 + `conftest.py` 环境承接（凭证全部走环境变量）+ 37 个测试函数覆盖正常创建 / 必填缺失 / 类型错误 / 边界值 / 无效 Token 401（参数化只有 1 处）。按现行 `api-testing` 的交付前核对（自清理 / 鉴权三态 / 幂等 / 并发）这份早期产出并不达标——它展示的是当时版本的水平，现行要求见 [api-testing/SKILL.md](../skills/api-testing/SKILL.md)
+- **[无 Skill 版](./api-coupon_without-skills.md)**：有脚本形态（22 个测试函数），边界与负向用例更少；同样没有自清理与越权用例
 
 ## 3. Playwright E2E（automated-e2e-testing）
 

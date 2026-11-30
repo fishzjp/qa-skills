@@ -69,7 +69,7 @@ python3 tests/browser/smoke.py
 - [ ] `python3 scripts/validate_skills.py` 通过（与 CI 同一校验：frontmatter / description ≤300 字符 / SKILL.md ≤500 行 / When NOT to Use / core 依赖单元声明 / 引用完整含 md 链接与引用式定义 / 无跨 skill 引用 / 版本一致 / JSON 合法 / 无 eval 越界引用 / 跟踪面白名单 / skills 目录形态）
 - [ ] `python3 scripts/validate_repo.py` 通过（仓库面守门：py 语法 / yml 合法性 / json / 全量 md 链接 / 落地页资产 / 静态双语对 / JSON-LD 版本一致 / skill 清单一致——README 徽章与技能表、`llms.txt`、package.json、core 索引、落地页、issue 模板下拉各处陈述的 skill 数量与名称须与 `skills/` 一致）
 - [ ] 上方公开自检通过：产品与守门单测、安装器语法与冒烟、插件语法；维护者改 / 加 skill 另跑本地 pytest 门
-- [ ] 改动后的 skill 仍符合 [Agent Skill 规范](https://docs.claude.com/en/docs/claude-code/skills)：每个 skill 有 `SKILL.md`，frontmatter 含 `name` 与 `description`
+- [ ] 改动后的 skill 仍符合 [Agent Skills 开放规范](https://agentskills.io/specification)：每个 skill 有 `SKILL.md`，frontmatter 含 `name` 与 `description`（宿主侧规则另见 [Claude Code 文档](https://code.claude.com/docs/en/skills)）
 - [ ] 改动影响用例产出的，在 PR 中说明预期影响（正式 Benchmark 复验由维护者在本地黄金集执行，判定标准以冻结的 EXPECTED 门为准；外部贡献者无需自行运行）
 - [ ] 客观指标（可执行性 / 编译 / 真实执行 / 植入 Bug 检出）不依赖 LLM judge，回退即拦截；judge 类指标回退需先排除同源宽容偏差（成对评审大量平局是信号）
 - [ ] 代码示例可独立运行，或已用占位符（如 `<你的测试环境地址>`）标注需替换处
@@ -80,11 +80,12 @@ python3 tests/browser/smoke.py
 
 1. 从 `main` 拉出特性分支（如 `docs/clarify-trigger`、`skill/api-assertions`）
 2. 一个 PR 聚焦一个主题；跨领域混改会拖慢评审
-3. 提交信息：标题一行说清"改了什么"，正文列出关键变更与理由（可参考仓库既有提交的风格）
+3. 提交信息：标题一行说清"改了什么"，正文列出关键变更与理由（可参考仓库既有提交的风格）；用户可见的变更同步更新 [CHANGELOG](./CHANGELOG.md) 的 `[Unreleased]` 段
 4. 按 [PR 模板](./.github/PULL_REQUEST_TEMPLATE.md) 勾选自检清单；涉及 skill 方法论、影响用例产出的，在评测结果一节说明预期影响
 5. PR 需通过 CI（跨平台 checks、浏览器与汇总 validate；自动打标不作为外部 fork 的必需门）；Skill 改动以黄金集指标不回退为合入前提（复验由维护者执行）
-6. 合入后由维护者按[发版规则](./RELEASING.md)收敛对外版本——GitHub 仓与 Release、skills 市场、官网落地页三个分发面需同步；项目不再通过 npm 插件包分发
+6. 常规变更一律走 PR，`main` 不允许强推；项目当前为单维护者，按现行规则不要求第二人批准
+7. 合入后由维护者按[发版规则](./RELEASING.md)收敛对外版本——GitHub 仓与 Release、skills 市场、官网落地页三个分发面需同步；项目不再通过 npm 插件包分发
 
 ## 许可证
 
-提交的内容将按 [MIT](./LICENSE) 许可证发布。
+提交的内容将按 [MIT](./LICENSE) 许可证发布；随仓库分发的第三方字体保留其[自身许可](./assets/fonts/OFL.txt)。
