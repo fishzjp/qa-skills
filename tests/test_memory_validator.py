@@ -323,6 +323,18 @@ class SecretAndInstructionTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("URL 内嵌凭据", out)
 
+    def test_credential_adjacent_to_cjk_fails(self):
+        """凭据关键词紧贴中文时 `\\b` 不成立（中文也算 \\w），此前整类漏报（2026-11-30 工程审计实测：
+        4 个紧贴中文的明文凭据只命中 1 个）。"""
+        cases = [("数据库password=abc123456", "疑似明文凭据赋值"),
+                 ("密钥token: abcdef123456", "疑似明文凭据赋值"),
+                 ("密码pwd: abcdef123456", "疑似明文凭据赋值"),
+                 ("鉴权头Bearer abcdef1234567890abcdef", "Bearer")]
+        for text, expect in cases:
+            rc, out = self._run_text(entry().replace("网关握手 P99 达 8s", text))
+            self.assertEqual(rc, 1, f"{text} → {out}")
+            self.assertIn(expect, out)
+
     def test_secret_in_archive_fails(self):
         text = entry() + "\n## 归档\n2026-01-01 旧条目 AKIAIOSFODNN7EXAMPLE 泄漏\n"
         rc, out = self._run_text(text)

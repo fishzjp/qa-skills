@@ -144,6 +144,21 @@ class InstallationTests(unittest.TestCase):
         return subprocess.run(["bash", str(self.source / "uninstall.sh"), "--target", str(self.target)],
                               input="y\n", capture_output=True, text=True, timeout=20)
 
+    def test_interactive_mode_without_a_terminal_refuses(self):
+        """无参数 + stdin 非终端（管道 / EOF / CI）时，交互模式不得取默认值静默安装。
+
+        此前 read 读到 EOF 后落入默认值：无候选时默认 Y，直接创建 ~/.agents/skills 并安装，
+        exit 0（2026-11-30 工程审计实测）。HOME 指向临时目录：即便本用例回退，也碰不到真实宿主目录。
+        """
+        fake_home = self.root / "fake-home"
+        fake_home.mkdir()
+        result = subprocess.run(["bash", str(self.source / "install.sh")], input="",
+                                capture_output=True, text=True, timeout=20,
+                                env=dict(os.environ, HOME=str(fake_home)))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("--target", result.stderr)
+        self.assertFalse((fake_home / ".agents").exists())
+
     def test_body_slug_line_does_not_grant_ownership_on_install(self):
         """归属指纹只认 frontmatter：正文里的 `slug: qa` 不算。此前对整个 SKILL.md 做 grep，
         第三方目录被当成本框架单元整体替换，用户的补充文件随之删除（2026-11-30 工程审计实测）。"""

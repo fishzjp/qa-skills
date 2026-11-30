@@ -103,6 +103,13 @@ elif [ "$MODE" = "auto" ]; then
     exit 1
   fi
 else
+  # 交互模式要人来回答提示。stdin 不是终端（管道 / EOF / CI）时 read 拿到空输入并落入默认值——
+  # 此前无候选时默认 Y，等于在无人确认的情况下创建目录并安装（2026-11-30 工程审计实测）
+  if [ ! -t 0 ]; then
+    echo "❌ 交互模式需要终端来选择安装目录，当前 stdin 不是终端。" >&2
+    echo "   非交互环境请显式指定：./install.sh --target <目录>   或   ./install.sh --auto" >&2
+    exit 1
+  fi
   cands=()
   while IFS= read -r line; do cands+=("$line"); done < <(detect_candidates)
   if [ "${#cands[@]}" -eq 0 ]; then

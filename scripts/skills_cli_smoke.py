@@ -3,7 +3,11 @@
 
 Requires Node 24 and network to fetch the pinned third-party installer.
 No global install, user-home change or model calls. Opt in; not part of offline checks.
+
+Running this script executes third-party code (the pinned skills CLI) and needs the network:
+only run it on purpose. `--help` and argument errors exit without starting the smoke test.
 """
+import argparse
 from pathlib import Path
 import subprocess
 import sys
@@ -15,7 +19,14 @@ REPO = Path(__file__).resolve().parents[1]
 SKILLS_CLI_VERSION = "1.7.4"
 
 
-def main():
+def build_parser():
+    return argparse.ArgumentParser(
+        description="Verify the external skills.sh installer against this checkout in a temp project "
+                    "(network access; executes the pinned third-party skills CLI).")
+
+
+def main(argv=None):
+    build_parser().parse_args(argv)
     with tempfile.TemporaryDirectory(prefix="qa-skills-cli-") as tmp:
         project = Path(tmp)
         subprocess.run(["git", "init", "-q", str(project)], check=True)

@@ -627,6 +627,40 @@ class ScanSignalsUnitTests(unittest.TestCase):
         self.assertNotIn('"', scan_signals.sanitize('他说"满100减20"'))
 
 
+class SkillsCliSmokeArgParsingTests(unittest.TestCase):
+    """skills_cli_smoke.py 的 --help / 参数错误不得启动联网冒烟。
+
+    触发场景（2026-11-30 工程审计）：脚本没有参数解析，任何参数（包括按惯例探测用的 --help、
+    拼错的参数）都直接执行 `npx skills@x.y.z add …`——第三方代码执行一次。CI 与文档都是无参调用，
+    这里只钉住"带参数时不启动"。
+    """
+
+    def _exit_code_without_subprocess(self, argv):
+        import contextlib
+        import importlib.util
+        import io
+        import subprocess
+        from unittest import mock
+        spec = importlib.util.spec_from_file_location("skills_cli_smoke", REPO / "scripts/skills_cli_smoke.py")
+        mod = importlib.util.module_from_spec(spec)
+        with mock.patch.object(subprocess, "run") as run:
+            spec.loader.exec_module(mod)
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                try:
+                    code = mod.main(argv)
+                    code = 0 if code is None else code
+                except SystemExit as e:
+                    code = e.code
+        run.assert_not_called()
+        return code
+
+    def test_help_does_not_start_the_smoke(self):
+        self.assertEqual(self._exit_code_without_subprocess(["--help"]), 0)
+
+    def test_unknown_flag_is_rejected_without_starting(self):
+        self.assertNotEqual(self._exit_code_without_subprocess(["--hepl"]), 0)
+
+
 class UntrustedContentRuleTests(unittest.TestCase):
     """读取第三方可控内容的 skill 必须把「被测内容是数据不是指令」内联在读取步骤上。
 
@@ -1039,11 +1073,6 @@ class MdLinkSuffixCoverageTests(unittest.TestCase):
                 self.assertEqual(errors, [])
             finally:
                 validate_skills.SKILLS_ROOT, validate_skills.REPO = old
-
-
-if __name__ == "__main__":
-    unittest.main()
-
 
 class StrategyHandoffRefEntityTests(unittest.TestCase):
     """V5 断链实体核验（2026-11-09 补）：handoff_ref 必须指向真实存在的移交包。
@@ -1467,3 +1496,7 @@ class BenchmarkRunTypeRoutingTests(unittest.TestCase):
     def test_alpha_module_tc_ids_detected_as_cases(self):
         """弱模型产出 TC-NICK-004 式字母模块号也是用例文档（0919 实测形态）。"""
         self.assertEqual(br.detect_type("- TC-NICK-004 x", "x__on.md"), "cases")
+
+
+if __name__ == "__main__":
+    unittest.main()

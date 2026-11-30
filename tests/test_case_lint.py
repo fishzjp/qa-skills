@@ -329,11 +329,6 @@ class RealCorpusDiscriminationTests(unittest.TestCase):
     def test_without_skills_output_is_rejected(self):
         self.assertTrue(self._errors("test-cases_without-skills.md"))
 
-
-if __name__ == "__main__":
-    unittest.main()
-
-
 class PriorityConcentrationTests(unittest.TestCase):
     """W5：P0（冒烟）占比过高的告警（2026-11-09）。
 
@@ -537,3 +532,7 @@ class ProsePlaceholderBoundaryTests(unittest.TestCase):
         errs = [f for f in case_lint.lint(doc)[1] if f.severity == "error"]
         self.assertFalse(any(f.code == "E5" for f in errs),
                          "导读散文中的技术格式引用不应被判占位符")
+
+
+if __name__ == "__main__":
+    unittest.main()

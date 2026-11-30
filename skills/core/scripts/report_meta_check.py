@@ -15,10 +15,11 @@ automated-e2e-testing / test-reliability），而此前**没有任何脚本校�
     E2  必填字段缺失：meta.project / meta.date / meta.source_run /
         summary.total / summary.passed / summary.failed / summary.blocked /
         exit_code_hint / open_items / bugs
-    E3  枚举越界：source_run ∈ {pr-smoke, nightly-full, release-gate}；
+    E3  枚举越界：source_run ∈ {pr-smoke, nightly-full, release-gate, adhoc}；
         exit_code_hint ∈ {0,1,2,3}；triage_distribution 的键 ⊆ {A,B1,B2,C,D,U}
     E4  计数自洽：summary 各值为非负整数；passed+failed+blocked > total 报错
-    E5  bugs 条目：每条须含 id / severity（S0|S1|S2）/ status（新建|已修复待验证|已验证关闭|不予修复）
+    E5  bugs 段的条目：每条须含 id / severity（S0|S1|S2）/ status（新建|已修复待验证|已验证关闭|不予修复）；
+        只扫 bugs: 段，机读块里的其他列表不按 bug 条目校验
     W1  已执行数（passed+failed+blocked）< total——报告正文须说明未执行原因（§2 未执行列）
 
 退出码：0 = 无错误（告警不算失败）；1 = 有错误。
@@ -156,7 +157,9 @@ def check(text):
         elif done < counts["total"]:
             warnings.append(f"W1 已执行 {done} 条 < total {counts['total']} 条——正文 §2 须说明未执行原因")
 
-    for m in re.finditer(r"(?m)^[ \t]*-[ \t]*\{?(.+)$", block):
+    # E5 只扫 bugs: 段。此前扫整块的列表项：机读摘要里别的列表（隔离清单等）只要条目带
+    # status 字段，就被当成缺 severity 的 bug 条目误报（2026-11-30 工程审计实测）
+    for m in re.finditer(r"(?m)^[ \t]*-[ \t]*\{?(.+)$", _nested(block, "bugs") or ""):
         item = m.group(1)
         # bugs: 段内的列表项一律按 bug 条目校验——缺 id 本身就是缺陷
         # （Devin 评审 2026-11-09：此前用 id 存在与否决定是否检查，无 id 条目被静默跳过）
@@ -185,8 +188,8 @@ def main(argv=None):
     ap.add_argument("--json", action="store_true", help="机读输出")
     args = ap.parse_args(argv)
     p = Path(args.report)
-    if not p.exists():
-        print(f"错误: 文件不存在 {p}", file=sys.stderr)
+    if not p.is_file():
+        print(f"错误: 文件不存在或不是普通文件 {p}", file=sys.stderr)
         return 1
     try:
         text = p.read_text(encoding="utf-8")

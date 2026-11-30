@@ -64,14 +64,16 @@ ENTRY_BUDGET = (40, 2048)
 ARCHIVE_MAX_LINES = 50
 
 # 秘密扫描：FAIL=具体凭据形态；(pattern, 消息, 值捕获组序号或 None)
+# 关键词左边界用 (?<![A-Za-z0-9_]) 而非 \b：中文也算 \w，「数据库password=…」里 \b 不成立，
+# 紧贴中文的明文凭据整类漏报（2026-11-30 工程审计实测：4 例只命中 1 例）
 SECRET_FAIL = [
     (re.compile(r"sk-[A-Za-z0-9]{16,}"), "疑似 API key（sk-…）", None),
     (re.compile(r"AKIA[0-9A-Z]{16}"), "疑似 AWS AccessKey", None),
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "私钥块", None),
     (re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\."), "疑似 JWT", None),
-    (re.compile(r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)"
+    (re.compile(r"(?i)(?<![A-Za-z0-9_])(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)"
                 r"\s*[:=]\s*[\"']?([A-Za-z0-9!@#$%^&*+._-]{6,})"), "疑似明文凭据赋值", 2),
-    (re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._-]{16,}"), "疑似 Bearer 实值凭据", None),
+    (re.compile(r"(?i)(?<![A-Za-z0-9_])bearer\s+[A-Za-z0-9._-]{16,}"), "疑似 Bearer 实值凭据", None),
     (re.compile(r"[a-z][a-z0-9+.-]*://[^\s/:@]{2,}:[^\s/@]{4,}@"), "URL 内嵌凭据", None),
 ]
 SECRET_WARN = [
