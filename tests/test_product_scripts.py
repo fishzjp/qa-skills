@@ -627,6 +627,38 @@ class ScanSignalsUnitTests(unittest.TestCase):
         self.assertNotIn('"', scan_signals.sanitize('他说"满100减20"'))
 
 
+class InstallerFingerprintGateTests(unittest.TestCase):
+    """安装器归属指纹进校验器：frontmatter 的 `slug: <目录名>` 缺失或改名必须报错。
+
+    install.sh / uninstall.sh / verify_install.py 都靠这一行判定「是不是本框架装的」——漂移后
+    升级被拒（拒绝覆盖）、卸载不认领，而校验器此前对 slug 毫无检查（2026-11-30 变异审计：
+    改名与删除两例全部逃逸）。name 另按 Agent Skills 规范校验字符集。
+    """
+
+    def _errors(self, fm_body, dirname="alpha"):
+        errors = []
+        validate_skills.check_frontmatter(f"---\n{fm_body}\n---\n正文", dirname, errors)
+        return errors
+
+    GOOD_FM = "name: alpha\nslug: alpha\ndescription: \"Write or update cases. Not for: review.\"\nversion: 0.9.0"
+
+    def test_matching_slug_passes(self):
+        self.assertEqual(self._errors(self.GOOD_FM), [])
+
+    def test_missing_slug_flagged(self):
+        errors = self._errors(self.GOOD_FM.replace("slug: alpha\n", ""))
+        self.assertTrue(any("缺 slug" in e and "升级被拒" in e for e in errors), errors)
+
+    def test_renamed_slug_flagged(self):
+        errors = self._errors(self.GOOD_FM.replace("slug: alpha", "slug: alpha-x"))
+        self.assertTrue(any("slug 'alpha-x'" in e and "与目录名" in e for e in errors), errors)
+
+    def test_name_charset_enforced(self):
+        fm = self.GOOD_FM.replace("name: alpha", "name: Bad_Name").replace("slug: alpha", "slug: Bad_Name")
+        errors = self._errors(fm, "Bad_Name")
+        self.assertTrue(any("Agent Skills 规范" in e for e in errors), errors)
+
+
 @unittest.skipUnless(validate_skills.yaml is not None, "PyYAML 缺失时 YAML 门按 fail-loud 降级，正反例测试不适用")
 class FrontmatterYamlGateTests(unittest.TestCase):
     """check_frontmatter 的 YAML 合法性门：手写行解析放行、标准解析器拒绝的 frontmatter 必须 FAIL。
@@ -640,7 +672,7 @@ class FrontmatterYamlGateTests(unittest.TestCase):
         self.errors = []
 
     def _check(self, description_line):
-        fm = f"name: alpha\nversion: 0.8.1\n{description_line}\n"
+        fm = f"name: alpha\nslug: alpha\nversion: 0.8.1\n{description_line}\n"
         return validate_skills.check_frontmatter(f"---\n{fm}---\n正文", "alpha", self.errors)
 
     def test_plain_scalar_with_colon_space_fails(self):

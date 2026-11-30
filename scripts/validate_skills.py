@@ -128,6 +128,20 @@ def check_frontmatter(text, dirname, errors):
         errors.append(f"{dirname}/SKILL.md: frontmatter 缺 name")
     elif name.group(1).strip() != dirname:
         errors.append(f"{dirname}/SKILL.md: name '{name.group(1).strip()}' 与目录名 '{dirname}' 不一致")
+    elif not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", dirname) or len(dirname) > 64:
+        errors.append(f"{dirname}/SKILL.md: name '{dirname}' 不符合 Agent Skills 规范"
+                      "（1–64 个小写字母 / 数字，单个连字符分隔、不首尾不连续）——宿主按此校验")
+    # 归属指纹：install.sh / uninstall.sh / verify_install.py 都以 frontmatter 的 `slug: <目录名>` 判定
+    # 「这个单元是不是本框架装的」。slug 缺失或改名后升级被拒（拒绝覆盖）、卸载不认领，
+    # 而校验器此前对 slug 毫无检查（2026-11-30 变异审计：改名与删除两例全部逃逸，
+    # 只有安装冒烟的重装步骤会在一条指向别处的报错之后兜住）
+    slug = re.search(r"^slug:\s*(.+)$", fm, re.M)
+    if not slug:
+        errors.append(f"{dirname}/SKILL.md: frontmatter 缺 slug——安装器归属指纹（应为 `slug: {dirname}`），"
+                      "缺失将导致升级被拒、卸载不认领")
+    elif slug.group(1).strip() != dirname:
+        errors.append(f"{dirname}/SKILL.md: slug '{slug.group(1).strip()}' 与目录名 '{dirname}' 不一致"
+                      "（安装器归属判定以此为准，漂移后升级 / 卸载会被拒）")
     if not desc or len(desc.strip()) < 20:
         errors.append(f"{dirname}/SKILL.md: frontmatter 缺 description 或过短（需含触发词与反触发，≥20 字）")
     elif len(desc) > MAX_DESC_CHARS:

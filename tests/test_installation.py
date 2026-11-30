@@ -127,6 +127,57 @@ class InstallationTests(unittest.TestCase):
             self.assertNotEqual(self.run_script(name=script).returncode, 0)
             self.assertEqual(self.snapshot(), before)
 
+    def _plant_foreign_dir_with_slug_in_body(self):
+        """第三方 skill 目录：frontmatter 没有 slug，正文恰好有一行 `slug: qa`（迁移说明之类）。"""
+        foreign = self.target / "qa"
+        if foreign.exists():
+            shutil.rmtree(foreign)
+        foreign.mkdir(parents=True)
+        (foreign / "SKILL.md").write_text(
+            "---\nname: qa\ndescription: someone else's skill\n---\n# qa\n\n旧版 frontmatter 写法：\n\nslug: qa\n",
+            encoding="utf-8")
+        (foreign / "user-notes.md").write_text("keep me", encoding="utf-8")
+        return foreign
+
+    def _uninstall_answering_prompt(self):
+        # 无 VERSION 标识时 uninstall.sh 会要求确认；EOF 等同于回答 N
+        return subprocess.run(["bash", str(self.source / "uninstall.sh"), "--target", str(self.target)],
+                              input="y\n", capture_output=True, text=True, timeout=20)
+
+    def test_body_slug_line_does_not_grant_ownership_on_install(self):
+        """归属指纹只认 frontmatter：正文里的 `slug: qa` 不算。此前对整个 SKILL.md 做 grep，
+        第三方目录被当成本框架单元整体替换，用户的补充文件随之删除（2026-11-30 工程审计实测）。"""
+        foreign = self._plant_foreign_dir_with_slug_in_body()
+        result = self.run_script()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("拒绝覆盖", result.stdout + result.stderr)
+        self.assertEqual((foreign / "user-notes.md").read_text(encoding="utf-8"), "keep me")
+        self.assertIn("slug: qa", (foreign / "SKILL.md").read_text(encoding="utf-8"))
+
+    def test_body_slug_line_does_not_grant_ownership_on_uninstall(self):
+        foreign = self._plant_foreign_dir_with_slug_in_body()
+        result = self._uninstall_answering_prompt()
+        self.assertTrue((foreign / "user-notes.md").exists(), result.stdout + result.stderr)
+        self.assertIn("跳过 qa", result.stdout)
+
+    def test_uninstall_that_removes_nothing_is_not_reported_as_success(self):
+        """一个单元都没移除（如 --link 安装后仓库被移动）时，不得报「卸载完成」并 exit 0。"""
+        self._plant_foreign_dir_with_slug_in_body()
+        result = self._uninstall_answering_prompt()
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("没有移除任何单元", result.stdout + result.stderr)
+        self.assertTrue((self.target / "qa" / "user-notes.md").exists())
+
+    def test_uninstall_warns_about_skipped_units_but_succeeds_when_others_removed(self):
+        self.install()
+        self._plant_foreign_dir_with_slug_in_body()
+        result = self.run_script("uninstall.sh")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("跳过 qa", result.stdout)
+        self.assertTrue((self.target / "qa" / "user-notes.md").exists())
+        self.assertFalse((self.target / "core").exists())
+        self.assertFalse((self.target / "qa-skills.VERSION").exists())
+
     def test_provenance_records_commit_method_and_dirty_state(self):
         (self.source / "skills/api-testing/SKILL.md").write_text("dirty fixture")
         self.install()

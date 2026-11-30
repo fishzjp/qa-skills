@@ -33,6 +33,17 @@ done
 }
 SRC_ROOT="$REPO_ROOT/skills"
 
+# 归属指纹只认 frontmatter（文件首对 --- 之间）里的 slug 行，与 verify_install.py 同口径。
+# 此前对整个 SKILL.md 做 grep：第三方 skill 的正文恰好有一行 `slug: qa`，就会被当成本框架单元——
+# 升级时被整体替换，用户的补充文件随之删除（2026-11-30 工程审计实测）
+frontmatter_slug() {  # $1=单元目录名  $2=SKILL.md 路径
+  awk -v want="slug: $1" '
+    NR == 1 { if ($0 != "---") exit 1; fm = 1; next }
+    fm && $0 == "---" { exit 1 }
+    fm && $0 == want { ok = 1; exit }
+    END { exit !ok }' "$2" 2>/dev/null
+}
+
 # 归属校验：目标位置的单元确实是本框架装的才允许覆盖删除——
 # ~/.agents/skills 是多 Agent 共享目录，不能无声吞掉其他框架或用户自己的同名目录。
 # 判据与 uninstall.sh 对齐：软链精确指向本仓库；core 靠特有文件指纹（通用名两件 +
@@ -46,7 +57,7 @@ owns_unit() {
     [ -f "$dst/evidence.md" ] && [ -f "$dst/report-template.md" ] \
       && { [ -f "$dst/test-type-matrix.md" ] || [ -f "$dst/clarify-pattern.md" ]; }
   else
-    [ -f "$dst/SKILL.md" ] && grep -q "^slug: ${d}$" "$dst/SKILL.md" 2>/dev/null
+    [ -f "$dst/SKILL.md" ] && frontmatter_slug "$d" "$dst/SKILL.md"
   fi
 }
 

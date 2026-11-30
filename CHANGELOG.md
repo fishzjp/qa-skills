@@ -18,6 +18,12 @@
   - **勘误**：本文件此前引用的 `benchmark_run` 清洁率对 cases / strategy 两类**无效**。本文件 Round 52 条目写的「0919 清洁率 89.6%（11 真错）」正是该仪器的读数；同一批 324 份归档产物、同一组当前校验器，修复后读数为 **20.7%**（cases 5/57、strategy 7/15）：被判 clean 的 48 份用例文件里 43 份实际不过 `case_lint`，15 份策略里 8 份不过 V 检查；那 11 条「真错」全部来自函数直调的四类校验器（它们一直是准的）。这批产物产于 09-19，未过的是其后新增的规则（E9 审查记录归属、V5 移交包存在性等），**不代表当前版本的产出水平**；应得出的结论是：此前所有基于该仪器的 cases / strategy 清洁率读数都不能作为基线或前后对比依据。四类函数直调校验器（explore / bug_entry / regression / report）的读数不受影响。
   - **改动**：`clean` = 已运行校验器全部退出码 0 且无错误；退出码非 0 而无错误行按一条失败计（校验器崩溃、超时同理）；`case_lint` 改走 `--json`，`validate_schema` 解析 `✗` / `⚠` 行；cases 找到配套 `测试用例.schema.yaml` 才跑双文件校验，否则显式记 `gates_skipped`（不计入 clean、也不静默消失，汇总行单列）；内容回退的 cases 只认用例条目行或「…测试用例」标题，README / report 等说明汇总类文件名不走内容回退——本地回放归档 1587 份：74 份非产物移出 cases、151 份无 TC 编号的用例产出移入（142 份是 Off 臂）、10 份真 Bug 条目改判 bug_entry，其余路由不变；`--compare` 修掉未生效的格式串并单列 `gates_skipped`；`--file` 指向不存在的文件时退出码 1；docstring 删掉不存在的 `--type` 参数并写明 clean 口径。回归测试 15 条（含真实 E3 的用例、含 V 错误的策略、崩溃的校验器、配套 schema 有 / 无两态、路由五例）。
 - **skill 清单一致性进机器门禁**（`validate_repo.py` 新增第 8 项）：此前 README 徽章、双语技能表、`llms.txt`、package.json、core 索引、落地页目录与跑马灯、issue 模板下拉、dsh 头注释这 8 处 skill 数量 / 名称的陈述，只靠 RELEASING.md §2 的人工同步表。对新仓库做单点变异审计，这一面十余例全部逃逸（删英文技能表行、改 llms 计数、删跑马灯项、删下拉项……两个校验器、公开 unittest、安装冒烟全绿）。门上线即在本仓库抓到 **3 处既有漂移**：中英 README 徽章都还写 `skills-12`（实际 13 个），bug 报告模板的问题区域下拉缺 `ai-system-testing`——一并修复；顺带订正 `.github/website-seo.md` 的「12 个 Skill」并给落地页 JSON-LD `featureList` 补上编排 / 探索式测试 / AI 系统测试三项。回归测试 11 条（2 个 skill 的最小仓库，每处陈述各一个变异 + 一致基线），既有「本仓库实跑必须全绿」的自锚定契约同时钉住接线。
+- **安装器归属指纹：进校验器 + 判定只认 frontmatter**：
+  - `validate_skills.py` 新增 `slug` 与 `name` 字符集检查。`install.sh` / `uninstall.sh` / `verify_install.py` 都靠 frontmatter 的 `slug: <目录名>` 判定「是不是本框架装的」，slug 缺失或改名后升级被拒、卸载不认领，而校验器此前对它毫无检查（变异审计：改名、删除两例全部逃逸）。
+  - `install.sh` / `uninstall.sh` 的 slug 判定此前对**整个** SKILL.md 做 grep：第三方 skill 的正文里恰好有一行 `slug: qa`，就会被当成本框架单元——升级时整体替换、用户的补充文件随之删除，卸载时直接删除（工程审计实测）。改为只在首对 `---` 之间匹配，与 `verify_install.py` 同口径。
+  - `uninstall.sh` 一个单元都没移除时不再报「卸载完成」exit 0（`--link` 安装后仓库被移动 / 改名时，14 个软链全部「不指向本仓库」，此前仍打印成功且版本标记已删除）；部分跳过时单列告警。
+  - `tests/install_smoke.sh` 的 `pwd` → `pwd -P`：仓库经 symlink 路径调用时（macOS 的 `/tmp`、`/var`），`--link` 断言把逻辑路径与安装器的物理路径相比，公开入口 `scripts/check.sh` 必然误红。
+  - 回归测试 8 条（安装 / 卸载对「正文含 slug 行的第三方目录」各一例、全跳过报失败、部分跳过报成功、指纹缺失 / 改名 / 字符集）。
 
 ### Benchmark Audit（2026-11-09）：行业对标 + 有效性审计 + RSI 闭环验证（experiment/qa-rsi）
 
