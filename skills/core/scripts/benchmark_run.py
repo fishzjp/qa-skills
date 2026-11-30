@@ -4,13 +4,18 @@
 接受"已有产物文件"作为输入，运行全部适用的确定性校验器，输出多维评分。
 外部模型通道恢复后可扩展 generate 模式。
 
+clean 口径：已运行的校验器全部退出码 0 且无错误。校验器退出码非 0 而输出里解析不出
+错误行，按一条失败计；无法执行的校验（如用例文件没有配套 schema 时的双文件校验）记入
+gates_skipped，不计入 clean。类型识别：文件名约定优先；内容回退只认结构证据（cases =
+用例条目行或「…测试用例」标题，README / report 等说明汇总类文件名不走内容回退）。
+
 用法：
-    # 对单份产物评分
-    python3 benchmark_run.py --file 测试策略.md --type strategy
-    
+    # 对单份产物评分（类型自动识别）
+    python3 benchmark_run.py --file 测试策略.md
+
     # 对目录中的全部产物评分（自动识别类型）
     python3 benchmark_run.py --dir eval/results/runs/20260919_*/outputs/
-    
+
     # 对比两个版本的评分
     python3 benchmark_run.py --dir out_main/ --label master
     python3 benchmark_run.py --dir out_rsi/  --label experiment
@@ -51,6 +56,15 @@ FILENAME_PATTERNS = [
 # 内容回退顺序 = 特征独特性降序；且只认**强结构证据**（标题锚/yaml 键/多信号共现）。
 # Round 52 第三轮教训：编排类文档会引用所有产物名（"探索笔记_{主题}.md""测试报告_日期"
 # "Risk Map"…），单弱信号回退会截获错类型 → 假红。弱提及不算类型证据。
+# 内容回退的 cases 判定只认结构证据：用例条目行（列表项或小标题以 TC 编号开头），或
+# 「…测试用例」一二级标题。正文任意位置出现 TC 编号 / markmap 字样不算——README、E2E 规格、
+# run 汇总都会引用 TC 编号，此前它们被当作用例送进 case_lint；而无 skill 的产出没有 TC 编号、
+# 只有标题，此前被判 unknown 排除在清洁率分母之外（2026-11-30 回放归档 1587 份：151 份，142 份是 Off 臂）
+CASES_ENTRY_RE = re.compile(r"^\s{0,8}(?:[-*+]\s+|#{2,6}\s+)\*{0,2}\s*TC-[A-Za-z0-9]+-\d+", re.M)
+CASES_HEADING_RE = re.compile(r"^#{1,2}\s[^\n]{0,40}测试用例", re.M)
+# 说明 / 汇总类文件名：文件名约定未命中时不再走内容回退
+NON_ARTIFACT_NAME_RE = re.compile(r"^(readme|report|changelog|contributing|agents)\b", re.I)
+
 TYPE_PATTERNS = [
     ("handoff",    r"^axis:\s|专项移交包",                              re.M),
     ("plan",       r"^#{1,3}\s*.{0,16}流水线执行方案",                     re.M),
@@ -59,7 +73,7 @@ TYPE_PATTERNS = [
     ("regression", r"^#+\s*回归清单|必须回归[\s\S]{0,2000}无影响确认",      re.M),
     ("explore",    r"^#\s*探索笔记",                                    re.M),
     ("strategy",   r"^\s*type_scope:",                                 re.M),
-    ("cases",      r"TC-[A-Za-z0-9]+-\d+|markmap",                     0),
+    ("cases",      CASES_ENTRY_RE.pattern,                     0),
     # bug_entry 垫底：run-dir 归档里 BUG-n 引用多出现在用例文档正文（关联缺陷编号），
     # 真 Bug 条目产物按命名纪律叫 Bug条目_*.md，走文件名路由先行命中
     ("bug_entry",  r"BUG-\d+[\s\S]{0,400}严重程度|严重程度[\s\S]{0,400}BUG-\d+|根因分析[\s\S]{0,1500}严重程度", 0),
@@ -67,18 +81,28 @@ TYPE_PATTERNS = [
 
 def detect_type(text, name=""):
     """产物类型识别：文件名约定优先，内容特征回退。"""
-    import re as _re
     if name:
         for type_name, pat in FILENAME_PATTERNS:
-            if _re.search(pat, name):
+            if re.search(pat, name):
                 return type_name
+        if NON_ARTIFACT_NAME_RE.match(name):
+            return "unknown"
     for type_name, pat, flags in TYPE_PATTERNS:
         if flags:
-            if _re.search(pat, text, flags):
+            if re.search(pat, text, flags):
                 return type_name
-        elif _re.search(pat, text):
+        elif type_name == "cases":
+            if re.search(CASES_ENTRY_RE, text) or re.search(CASES_HEADING_RE, text):
+                return type_name
+        elif re.search(pat, text):
             return type_name
     return "unknown"
+
+
+def _sibling_schema(p):
+    """markmap 配套的 Schema 文件（命名约定 `测试用例_markmap.md` ↔ `测试用例.schema.yaml`）；没有则 None。"""
+    candidates = [p.with_name(re.sub(r"_markmap", "", p.stem) + ".schema.yaml"), p.with_suffix(".schema.yaml")]
+    return next((c for c in candidates if c.is_file()), None)
 
 
 # ---- 校验器注册表 ----
@@ -101,8 +125,13 @@ GATES = {
 }
 
 
-def run_gate(script, func, mode, file_path):
-    """运行单个校验器，返回 (exit_code, errors, warnings) 或 None。"""
+def run_gate(script, func, mode, file_path, extra_files=()):
+    """运行单个校验器，返回 (exit_code, errors, warnings) 或 None。
+
+    退出码非 0 而解析不出错误行时，记一条「退出码 N」按失败计——clean 不得因为"错误数是 0"
+    而成立（2026-11-30 审计实测：case_lint 输出 `E3  行…`、validate_schema 输出 `✗ V1…`，
+    旧的 `E ` 前缀匹配永远命中不到，cases 与 strategy 两类产物的 clean 恒为 True）。
+    """
     script_path = SCRIPTS / script
     if not script_path.is_file():
         return None
@@ -120,22 +149,47 @@ def run_gate(script, func, mode, file_path):
             text = Path(file_path).read_text(encoding="utf-8", errors="replace")
             errors, warnings = check_fn(text)
             return (0 if not errors else 1, errors, warnings)
+        # subprocess 调用 CLI：case_lint 走 --json；validate_schema 为文本输出
+        cmd = [sys.executable, str(script_path), str(file_path)]
+        cmd += ["--json"] if script == "case_lint.py" else [str(f) for f in extra_files]
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        except subprocess.TimeoutExpired:
+            return (124, [f"{script} 超时（60 秒）——按失败计"], [])
+        code, errors, warnings = r.returncode, [], []
+        if script == "case_lint.py":
+            try:
+                for item in json.loads(r.stdout).get("findings", []):
+                    line = f"{item.get('code')} {item.get('message')}"
+                    (errors if item.get("severity") == "error" else warnings).append(line)
+            except (json.JSONDecodeError, AttributeError):
+                pass  # 输出不是 JSON（如异常退出）：交由下方按退出码兜底
         else:
-            # subprocess 调用 CLI
-            r = subprocess.run(
-                [sys.executable, str(script_path), str(file_path)],
-                capture_output=True, text=True, timeout=30)
-            errors = [ln.strip()[2:] for ln in r.stdout.splitlines()
-                      if ln.strip().startswith("E ")]
-            warnings = [ln.strip()[2:] for ln in r.stdout.splitlines()
-                        if ln.strip().startswith("W ")]
-            return (r.returncode, errors, warnings)
+            for ln in r.stdout.splitlines():
+                s = ln.strip()
+                if re.match(r"^✗\s*\d+\s*个错误", s):
+                    continue  # 汇总行
+                if s.startswith("✗"):
+                    errors.append(s.lstrip("✗ ").strip())
+                elif s.startswith("⚠"):
+                    warnings.append(s.lstrip("⚠ ").strip())
+                elif s.startswith("错误:"):
+                    errors.append(s)
+        if code != 0 and not errors:
+            tail = (r.stderr or "").strip().splitlines()[-1:]
+            errors.append(f"{script} 退出码 {code}，未解析到具体错误行（按失败计）"
+                          + (f"；stderr: {tail[0][:120]}" if tail else ""))
+        return (code, errors, warnings)
     except Exception as exc:
         return (1, [f"校验器异常: {exc}"], [])
 
 
 def score_file(file_path):
-    """对单份产物运行全部适用校验器，返回评分结果。"""
+    """对单份产物运行全部适用校验器，返回评分结果。
+
+    clean = 已运行的校验器全部退出码 0 且无错误；未执行的校验器（如用例文件没有配套 schema
+    时的双文件校验）单独计 gates_skipped，不计入 clean，也不静默消失。
+    """
     p = Path(file_path)
     if not p.is_file():
         return {"error": f"文件不存在: {p}"}
@@ -154,9 +208,21 @@ def score_file(file_path):
     total_warnings = 0
     gates_run = 0
     gates_passed = 0
+    gates_skipped = 0
 
     for script, func, mode in gates:
-        r = run_gate(script, func, mode, p)
+        extra = ()
+        if script == "validate_schema.py" and mode == "schema_dual":
+            schema = _sibling_schema(p)
+            if schema is None:
+                # 单参数调用会被当成测试策略校验（每个合法用例文件都必然报错）——没有配套
+                # schema 就不跑，如实记 skipped
+                results[script] = {"skipped": True,
+                                   "reason": "无配套 .schema.yaml——Schema 双文件校验未执行（不计入 clean）"}
+                gates_skipped += 1
+                continue
+            extra = (schema,)
+        r = run_gate(script, func, mode, p, extra)
         if r is None:
             continue
         code, errors, warnings = r
@@ -174,10 +240,11 @@ def score_file(file_path):
         "type": file_type,
         "gates_run": gates_run,
         "gates_passed": gates_passed,
+        "gates_skipped": gates_skipped,
         "gate_pass_rate": round(gates_passed / gates_run, 3) if gates_run else 0,
         "total_errors": total_errors,
         "total_warnings": total_warnings,
-        "clean": total_errors == 0,
+        "clean": gates_passed == gates_run and total_errors == 0,
         "gate_results": results,
     }
 
@@ -199,12 +266,13 @@ def main(argv=None):
         sa = a.get("summary", {}); sb = b.get("summary", {})
         print(f"\n{'指标':24s} {la:>12s} {lb:>12s} {'变化':>8s}")
         print("-" * 60)
-        for key in ("files_scored", "clean_count", "clean_rate", "total_errors", "total_warnings"):
+        for key in ("files_scored", "clean_count", "clean_rate", "total_errors", "total_warnings",
+                    "gates_skipped"):
             va, vb = sa.get(key, 0), sb.get(key, 0)
             delta = vb - va
             marker = "" if delta == 0 else (" ↑" if delta > 0 else " ↓")
             fmt = ".1%" if "rate" in key else "d"
-            print(f"{key:24s} {va:>12} {vb:>12} {delta:>+8}{marker}")
+            print(f"{key:24s} {va:>12{fmt}} {vb:>12{fmt}} {delta:>+8{fmt}}{marker}")
         return 0
 
     files = []
@@ -221,10 +289,14 @@ def main(argv=None):
         return 1
 
     results = [score_file(f) for f in files]
+    if args.file and results and "error" in results[0]:
+        print(f"错误: {results[0]['error']}", file=sys.stderr)
+        return 1
     scored = [r for r in results if "error" not in r and not r.get("skipped")]
     clean = sum(1 for r in scored if r.get("clean"))
     total_err = sum(r.get("total_errors", 0) for r in scored)
     total_warn = sum(r.get("total_warnings", 0) for r in scored)
+    gates_skipped = sum(r.get("gates_skipped", 0) for r in scored)
 
     summary = {
         "label": args.label,
@@ -234,6 +306,7 @@ def main(argv=None):
         "clean_rate": round(clean / len(scored), 3) if scored else 0,
         "total_errors": total_err,
         "total_warnings": total_warn,
+        "gates_skipped": gates_skipped,
         "by_type": {},
     }
     for r in scored:
@@ -252,7 +325,7 @@ def main(argv=None):
     else:
         print(out_json)
         print(f"\n📊 汇总: {len(scored)} 份产物 | 清洁率 {summary['clean_rate']:.1%} "
-              f"| 错误 {total_err} | 告警 {total_warn}", file=sys.stderr)
+              f"| 错误 {total_err} | 告警 {total_warn} | 未执行的校验 {gates_skipped}", file=sys.stderr)
     return 0
 
 

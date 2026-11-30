@@ -301,6 +301,117 @@ class StrategySkillExampleSelfGateTests(unittest.TestCase):
         self.assertEqual(len(doc["test_strategy"]["type_scope"]), 10)
 
 
+GOOD_CASE_MD = """# 优惠券 测试用例
+**功能简介**：创建优惠券。**角色**：运营 → 创建。
+
+**环境与账号**：后台 → 券工场；运营账号 test-operator。
+
+**术语表**：无。
+
+**图例**：P0=冒烟 / P1=常规 / P2=边界。
+
+## 1. 创建
+- **TC-01-01 正常创建** [P0]
+  - 操作步骤: 1. 填写名称与面额 2. 点击提交
+  - 预期结果: 列表出现新优惠券
+"""
+
+
+class BenchmarkRunScoringTests(unittest.TestCase):
+    """benchmark_run 的 clean 判定：闸门退出码非 0 就是没过，不管错误行解析出来没有。
+
+    触发场景（2026-11-30 审计实测）：clean 只看解析出的错误条数，而错误行只认 `E ` 前缀——
+    case_lint 输出 `E3  行…`、validate_schema 输出 `✗ V1…`，永远匹配不到。结果 cases 与
+    strategy 两类主产物的 clean 恒为 True：含真实 E3 的用例文件、含 2 个 V 错误的策略文件
+    都被汇总成「清洁率 100%」。另外 cases 类型对 markmap 单文件调用 validate_schema，
+    等于按策略模式校验用例文件，每个合法用例文件都必然 exit 1。
+    """
+
+    def _score(self, text, name, extra=None):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            p = td / name
+            p.write_text(text, encoding="utf-8")
+            for n, c in (extra or {}).items():
+                (td / n).write_text(c, encoding="utf-8")
+            return br.score_file(p)
+
+    def test_case_file_with_real_error_is_not_clean(self):
+        r = self._score((REPO / "skills/test-case-writing/templates/markmap_template.md").read_text(encoding="utf-8"),
+                        "测试用例_markmap.md")
+        self.assertFalse(r["clean"], r)
+        self.assertGreaterEqual(r["total_errors"], 1)
+        self.assertTrue(any("E3" in e for e in r["gate_results"]["case_lint.py"]["errors"]), r["gate_results"])
+
+    def test_strategy_with_real_error_is_not_clean(self):
+        block = TEN_AXES_FLOW.replace(
+            'performance: { decision: include, depth: light, signals: ["s"] }', "")
+        r = self._score(f"# 测试策略\n\n```yaml\n{block}```\n", "测试策略_x.md")
+        self.assertFalse(r["clean"], r)
+        self.assertTrue(any("V1" in e for e in r["gate_results"]["validate_schema.py"]["errors"]), r["gate_results"])
+
+    def test_clean_case_file_without_sibling_schema_skips_dual_gate_explicitly(self):
+        """没有配套 schema 时不跑双文件校验——必须显式记 skipped，不能按策略模式硬跑出假红。"""
+        r = self._score(GOOD_CASE_MD, "测试用例_markmap.md")
+        self.assertTrue(r["clean"], r)
+        self.assertEqual(r["gate_results"]["case_lint.py"]["exit_code"], 0)
+        self.assertTrue(r["gate_results"]["validate_schema.py"].get("skipped"), r["gate_results"])
+        self.assertEqual(r["gates_skipped"], 1)
+
+    def test_case_file_with_sibling_schema_runs_dual_mode(self):
+        bad = "test_cases:\n  - id: TC-09-99\n    title: \"{名称}\"\n    priority: P9\n    type: weird\n"
+        r = self._score(GOOD_CASE_MD, "测试用例_markmap.md", {"测试用例.schema.yaml": bad})
+        self.assertFalse(r["clean"], r)
+        self.assertIn("孤儿", " ".join(r["gate_results"]["validate_schema.py"]["errors"]))
+        r_ok = self._score(GOOD_CASE_MD, "测试用例_markmap.md", {
+            "测试用例.schema.yaml": "test_cases:\n  - id: TC-01-01\n    title: 正常创建\n    priority: P0\n"
+                                    "    type: functional\n    steps:\n      - 提交\n    expected:\n      - 成功\n"})
+        self.assertTrue(r_ok["clean"], r_ok)
+        self.assertEqual(r_ok["gates_skipped"], 0)
+
+    def test_gate_crash_is_counted_as_not_clean(self):
+        """校验器进程异常退出（退出码 2、无输出）：必须按失败计，不能因"错误数 0"判 clean。"""
+        import subprocess as sp
+        from unittest import mock
+        crashed = sp.CompletedProcess(args=[], returncode=2, stdout="", stderr="Traceback (most recent call last): …")
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(br.subprocess, "run", return_value=crashed):
+            p = Path(td) / "案例_markmap.md"
+            p.write_text(GOOD_CASE_MD, encoding="utf-8")
+            r = br.score_file(p)
+        self.assertFalse(r["clean"], r)
+        self.assertTrue(all("退出码 2" in e for g in r["gate_results"].values()
+                            for e in g.get("errors", [])), r["gate_results"])
+        self.assertEqual(r["gates_passed"], 0)
+
+
+class BenchmarkRunTypeRoutingContentTests(unittest.TestCase):
+    """内容回退只认结构证据：引用了 TC 编号不等于用例文件。"""
+
+    def test_docs_and_specs_that_mention_tc_ids_are_not_cases(self):
+        for name in ("README.md", "e2e-spec_with-skills.md"):
+            text = (REPO / "examples" / name).read_text(encoding="utf-8")
+            self.assertEqual(br.detect_type(text, name), "unknown", name)
+
+    def test_case_output_without_tc_ids_is_recognized_by_heading(self):
+        """无 skill 的产出没有 TC 编号，只有「# X测试用例」标题——此前判 unknown 被排除在分母外。"""
+        text = "# 优惠券创建功能测试用例\n\n## 1. 界面\n- 步骤：进入页面\n- 预期：完整展示表单\n"
+        self.assertEqual(br.detect_type(text, "tcw-coupon-prd__off__s7.md"), "cases")
+
+    def test_tc_entry_in_heading_form_is_cases(self):
+        text = "# 用例\n### TC-01-01 正常创建\n前置：已登录\n"
+        self.assertEqual(br.detect_type(text, "x__on__s0.md"), "cases")
+
+    def test_run_summary_naming_never_falls_back_to_content(self):
+        self.assertEqual(br.detect_type("- TC-01-01 失败\n- TC-01-02 失败\n", "report.md"), "unknown")
+
+    def test_bug_entry_mentioning_tc_ids_is_bug_entry(self):
+        text = ("### BUG-2077: 导入失败行号错位\n\n- **严重程度**: S2\n- **状态**: 新建\n"
+                "- **发现方式**: 手动执行\n- **复现步骤**: 1. 导入\n- **预期行为**: 第 3 行\n- **实际行为**: 第 4 行\n"
+                "- **证据**: importer.py:11\n- **环境**: 测试环境\n- **根因分析**: status: Inference\n"
+                "- **影响范围**: 无\n- **Severity 依据**: 体验问题\n- **修复建议**: 减一\n- **回归建议**: TC-01-07\n")
+        self.assertEqual(br.detect_type(text, "bug-import-offbyone__on__s0.md"), "bug_entry")
+
+
 # 风险覆盖门禁（V4-终态留痕）曾对 risk-model.md §4 权威 Risk Map 格式整块失效：
 # id 与 level 分行书写时逐行启发式提取为空 → 门禁静默放行（全绿通过）。
 # 以下用例锚定该失败形态：跨行 yaml 记录、行内同现表格、extract 为空告警、
