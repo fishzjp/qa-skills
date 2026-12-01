@@ -10,6 +10,19 @@
 - 11 个既有条目（skillId 172576 起）从 0.5.0 更新到 0.10.1；新建 `qa-memory` / `test-reliability` / `ai-system-testing` 三个条目。发布副本由 `scripts/build_skillhub.py` 生成（主树保持 Agent Skills 规范形态）。
 - 平台侧更新需过审核：发布后数分钟内 3 个条目已在搜索索引生效，其余条目审核通过前仍显示旧版本。发布流程与限频节奏见 RELEASING.md。
 
+### 状态证据收据：关闭的 Bug 必须说得出凭什么关的；退出码与分流表自洽（2026-12-01）
+
+- **问题**：使用约定 6 规定 Bug 状态随回归结果同步，约定三写明"退出码必须与分流表自洽……出现即按 3 处理"，但两者都只有散文约定：Bug 标"已验证关闭"却没有任何验证依据、`exit_code_hint=0` 而分流表 A≥1，脚本全部放行——"缺证据不得输出完整通过结论"在收尾环节没有机读形态。
+- **改动**：`report_meta_check.py` 新增 E6（机读摘要里非"新建"的 Bug 须带依据字段：已验证关闭 → `verified_by`、已修复待验证 → `fix_ref`、不予修复 → `reason`）与 E7（`exit_code_hint=1` 但分流表 A=0，或 A≥1 却报 0）；`bug_entry_check.py` 新增 E4（Bug 条目：已修复待验证须填「复验轮次」，已验证关闭 / 不予修复须在状态值后附依据）。`core/report-template.md` 的状态行与机读摘要示例同步定义这些字段；`regression-testing` / `qa` 在状态同步处补一句依据要求。
+- **影响面**：对 26 份归档 Bug 条目回放零新增错误（均为"新建"状态）；新检查只在关闭 / 待验证 / 不予修复且无依据时触发。`report_meta_check` 正反例 10 条、`bug_entry_check` 正反例 4 条。
+
+### 新增公开盲测夹具 `examples/first-bug-hunt`（2026-12-01）
+
+- 与入门练习同一个虚构产品，这次有代码：`booking.py` 是会议室预约模块的实现，埋了 7 个缺陷（边界、首尾相接、取消后时段、管理员取消、跨天、已过去时间、并发双占），另有 3 处"看似缺陷但正确"与 1 处需求未定义。用户只把 `booking.py` + `requirement.md` 交给 Agent，让它读需求、写用例、跑用例、报缺陷，再对答案钥匙。
+- 答案钥匙可执行：`answer_key/test_truth.py`（标准库 unittest）跑在被测实现上恰好 8 个用例不通过、跑在参考实现上全过；`answer_key/check.py` 打印逐缺陷对照表并自检夹具。并发缺陷用屏障做成确定性复现。
+- 仓库守卫（`tests/test_examples_fixture.py`）：夹具自洽、盲测材料不泄露剧透词、答案钥匙的编号集合与真实用例一致、纯标准库且兼容 Python 3.9。README 快速开始、`examples/README.md`、入门练习均加了入口。
+- 定位：学习与演示材料，不是 benchmark，也不证明整体增益。
+
 ## [0.10.1] - 2026-12-01
 
 ### frontmatter 对齐 Agent Skills 规范：顶层键只留规范六键，扩展信息进 metadata

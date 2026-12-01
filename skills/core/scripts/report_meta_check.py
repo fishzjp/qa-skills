@@ -20,6 +20,11 @@ automated-e2e-testing / test-reliability），而此前**没有任何脚本校�
     E4  计数自洽：summary 各值为非负整数；passed+failed+blocked > total 报错
     E5  bugs 段的条目：每条须含 id / severity（S0|S1|S2）/ status（新建|已修复待验证|已验证关闭|不予修复）；
         只扫 bugs: 段，机读块里的其他列表不按 bug 条目校验
+    E6  状态证据收据：status 不是"新建"的条目必须带对应依据字段——已验证关闭 → verified_by（回归通过
+        的记录）；已修复待验证 → fix_ref（修复的变更引用）；不予修复 → reason（裁决依据）。
+        "缺证据不得输出完整通过结论"的机读形态：关掉的 Bug 必须说得出凭什么关的
+    E7  退出码与分流表自洽（pipeline-integration 约定三原文）：exit_code_hint=1 但 triage_distribution
+        无 A 类，或 A≥1 却 exit_code_hint=0——此前只有散文约定，没有任何脚本检查
     W1  已执行数（passed+failed+blocked）< total——报告正文须说明未执行原因（§2 未执行列）
 
 退出码：0 = 无错误（告警不算失败）；1 = 有错误。
@@ -37,6 +42,12 @@ EXIT_CODES = {0, 1, 2, 3}
 TRIAGE_KEYS = {"A", "B1", "B2", "C", "D", "U"}
 SEVERITIES = {"S0", "S1", "S2"}
 BUG_STATUSES = {"新建", "已修复待验证", "已验证关闭", "不予修复"}
+# 状态 → 必带的依据字段（证据收据）；"新建"不需要
+BUG_STATUS_EVIDENCE = {
+    "已验证关闭": ("verified_by", "回归通过的记录（回归清单 / 报告路径 / 用例编号）"),
+    "已修复待验证": ("fix_ref", "修复的变更引用（commit / PR / 变更说明）"),
+    "不予修复": ("reason", "裁决依据"),
+}
 
 
 def find_meta_block(text):
@@ -179,7 +190,30 @@ def check(text):
             errors.append(f"E5 severity='{sev.group(1)}' 不在 S0/S1/S2（用例优先级 P 系不用于缺陷定级）")
         if st and st.group(1) not in BUG_STATUSES:
             errors.append(f"E5 status='{st.group(1)}' 不在 {sorted(BUG_STATUSES)}")
+        elif st and st.group(1) in BUG_STATUS_EVIDENCE:
+            field, what = BUG_STATUS_EVIDENCE[st.group(1)]
+            val = re.search(rf"{field}[ \t]*:[ \t]*([^,}}]+)", item)
+            if not val or not val.group(1).strip().strip("\"'"):
+                bid = (re.search(r"id[ \t]*:[ \t]*([^,}}\s]+)", item) or [None, "?"])[1]
+                errors.append(f"E6 bug {bid} status='{st.group(1)}' 缺 {field}——{what}；"
+                              "没有依据的关闭 / 待验证 / 不予修复，聚合方无法区分真闭环与口头闭环")
+
+    # E7：约定三写明"退出码必须与分流表结论分布自洽……出现即按 3 处理"，此前没有脚本检查
+    if triage is not None and ec is not None and _int(ec) in EXIT_CODES:
+        a_count = _triage_count(triage, "A")
+        if a_count is not None:
+            if _int(ec) == 1 and a_count == 0:
+                errors.append("E7 exit_code_hint=1（存在 A 类真缺陷）但 triage_distribution 的 A=0——"
+                              "退出码须与分流表自洽（pipeline-integration 约定三）")
+            if a_count >= 1 and _int(ec) == 0:
+                errors.append("E7 triage_distribution A≥1 却 exit_code_hint=0——有真缺陷不得报全部通过"
+                              "（约定三：出现即按 3 处理）")
     return errors, warnings
+
+
+def _triage_count(triage, key):
+    m = re.search(rf"(?m)^[ \t]*{key}[ \t]*:[ \t]*(\S+)", triage)
+    return _int(m.group(1)) if m else None
 
 
 def main(argv=None):
