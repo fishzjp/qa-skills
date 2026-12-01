@@ -3,6 +3,13 @@
 本项目所有显著变更都记录在此，格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### 腾讯 SkillHub 渠道更新至 0.10.1（14 个单元，2026-12-01）
+
+- 11 个既有条目（skillId 172576 起）从 0.5.0 更新到 0.10.1；新建 `qa-memory` / `test-reliability` / `ai-system-testing` 三个条目。发布副本由 `scripts/build_skillhub.py` 生成（主树保持 Agent Skills 规范形态）。
+- 平台侧更新需过审核：发布后数分钟内 3 个条目已在搜索索引生效，其余条目审核通过前仍显示旧版本。发布流程与限频节奏见 RELEASING.md。
+
 ## [0.10.1] - 2026-12-01
 
 ### frontmatter 对齐 Agent Skills 规范：顶层键只留规范六键，扩展信息进 metadata

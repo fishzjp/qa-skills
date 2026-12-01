@@ -134,7 +134,7 @@ git push origin v0.7.0                         # 禁止 --tags：会重推全部
 
 - GitHub Release 页：贴 CHANGELOG 对应节原文，并附跨模型增益矩阵快照（README 对外承诺：快照按里程碑随 Release 附带；非里程碑小版本无新数据时，贴完整表格并标注"数据沿用 vX.Y.Z"或不贴并在 body 说明）
 - 官网：按 `.github/workflows/pages.yml` 的实际 paths 检查本次变更（含 `llms.txt`、字体与 workflow 本身）；命中时确认 pages workflow 部署成功，未命中且无需更新时登记理由
-- 腾讯 SkillHub（skillhub.cn，v0.5.0 起有 11 个单元的既有上架）：该平台的发布规范要求**顶层** `slug` / `displayName` / `version` / `summary` / `license`，与本仓库遵循的 Agent Skills 规范互斥（官方校验器把顶层 `slug` 等判为 Unexpected fields）。仓库主树保持规范形态；需要更新 SkillHub 时运行 `python3 scripts/build_skillhub.py --out /tmp/qa-skills-skillhub` 生成带平台字段的发布副本，再对副本执行 `skillhub publish <单元目录> --dry-run` 预检与发布。slug 默认取单元目录名（延续既有上架的标识），新上架用 `--slug-prefix` 保证全网唯一；发布需要该平台账号的实名认证与 API Token
+- 腾讯 SkillHub（skillhub.cn）：该平台的发布规范要求**顶层** `slug` / `displayName` / `version` / `summary` / `license`，与本仓库遵循的 Agent Skills 规范互斥（官方校验器把顶层 `slug` 等判为 Unexpected fields）。仓库主树保持规范形态；更新该渠道时运行 `python3 scripts/build_skillhub.py --out /tmp/qa-skills-skillhub` 生成带平台字段的发布副本，对每个单元先 `skillhub publish <副本/单元> --dry-run` 再正式发布。实测要点（2026-12-01 发布 0.10.1）：①slug 按账号命名空间（`@user_fa905b36/<单元名>`），既有 11 个条目（skillId 172576 起）的 slug 就是单元目录名，默认值即可更新原条目，`--slug-prefix` 只在换账号或撞名时需要；②限频约每窗口 3 次发布，单元间隔 ≥75 秒、命中「请求过于频繁」等 150 秒再试；③CLI 用 `--cli-only --no-self-upgrade` 安装（先下载解包审阅，不 `curl | bash`）；④更新要过平台审核，搜索索引在通过前仍显示旧版本（发布后数分钟内部分条目即生效）。发布需要该平台账号的实名认证与 API Token（`skillhub login --key … --host https://api.skillhub.cn`，凭据只存本机，不入库）
 
 ### §6 发布后自证
 
