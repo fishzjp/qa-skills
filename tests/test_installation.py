@@ -191,6 +191,59 @@ class InstallationTests(unittest.TestCase):
         self.assertIn("跳过 qa", result.stdout)
         self.assertTrue((self.target / "qa" / "user-notes.md").exists())
         self.assertFalse((self.target / "core").exists())
+
+    # ---- 2026-12-01 frontmatter 规范化后的归属指纹：新形态 = name + metadata.publisher；兼容 ≤0.10.0 的顶层 slug ----
+
+    LEGACY_FM = "---\nname: qa\nslug: qa\ndisplayName: QA 测试流水线\nversion: 0.10.0\ndescription: \"legacy\"\n---\n# qa\n"
+
+    def _plant_unit(self, frontmatter):
+        """在目标目录放一个指定 frontmatter 的 qa 单元（模拟已安装的旧版 / 第三方同名 skill）。"""
+        unit = self.target / "qa"
+        if unit.exists():
+            shutil.rmtree(unit)
+        unit.mkdir(parents=True)
+        (unit / "SKILL.md").write_text(frontmatter, encoding="utf-8")
+        return unit
+
+    def test_legacy_slug_install_is_recognized_and_upgraded(self):
+        """≤0.10.0 装出来的单元（顶层 slug 形态）升级时必须被认领：否则规范化后所有老用户升级都会被拒。"""
+        self._plant_unit(self.LEGACY_FM)
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("拒绝覆盖", result.stdout + result.stderr)
+        installed = (self.target / "qa" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("publisher: fishzjp/qa-skills", installed)
+        self.assertNotIn("slug: qa", installed.split("---")[1])
+
+    def test_legacy_slug_install_is_uninstalled(self):
+        self._plant_unit(self.LEGACY_FM)
+        result = self._uninstall_answering_prompt()   # 无 VERSION 标识时要确认，回答 y
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("跳过 qa", result.stdout)
+        self.assertFalse((self.target / "qa").exists())
+
+    def test_same_name_foreign_skill_without_publisher_is_protected(self):
+        """第三方 skill 恰好也叫 qa（frontmatter name: qa，无 publisher）：既不能被覆盖，也不能被卸载。"""
+        foreign = self._plant_unit('---\nname: qa\ndescription: "someone else\'s skill with the same name"\n---\n')
+        (foreign / "user-notes.md").write_text("keep me", encoding="utf-8")
+        result = self.run_script()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("拒绝覆盖", result.stdout + result.stderr)
+        self.assertEqual((foreign / "user-notes.md").read_text(encoding="utf-8"), "keep me")
+        result = self._uninstall_answering_prompt()
+        self.assertIn("跳过 qa", result.stdout)
+        self.assertTrue((foreign / "user-notes.md").exists())
+
+    def test_verifier_identity_accepts_new_and_legacy_rejects_foreign(self):
+        new = self.target.joinpath("SKILL.md")
+        is_ours = verify_install.is_ours
+        self.assertTrue(is_ours("name: qa\nmetadata:\n  publisher: fishzjp/qa-skills\n", "qa"))
+        self.assertTrue(is_ours("name: qa\nslug: qa\n", "qa"))
+        self.assertFalse(is_ours("name: qa\n", "qa"), "same-name third-party skill must not pass")
+        self.assertFalse(is_ours("name: qa\npublisher: fishzjp/qa-skills\n", "qa"), "publisher outside metadata")
+        self.assertFalse(is_ours("name: qa\nmetadata:\n  publisher: someone/else\n", "qa"))
+        self.assertFalse(is_ours("name: other\nmetadata:\n  publisher: fishzjp/qa-skills\n", "qa"))
+        self.assertTrue(new is not None)
         self.assertFalse((self.target / "qa-skills.VERSION").exists())
 
     def test_provenance_records_commit_method_and_dirty_state(self):

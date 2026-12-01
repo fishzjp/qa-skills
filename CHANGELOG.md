@@ -3,6 +3,21 @@
 本项目所有显著变更都记录在此，格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.10.1] - 2026-12-01
+
+### frontmatter 对齐 Agent Skills 规范：顶层键只留规范六键，扩展信息进 metadata
+
+- **问题**：v0.5.0 起每个 `SKILL.md` 的 frontmatter 都带顶层 `slug` / `displayName` / `version`（当时为上架腾讯 SkillHub 写入，误当作"开放规范扩展字段"）。Agent Skills 规范的顶层键是封闭集合，官方 `skills-ref` 校验器对多余顶层键直接报 Unexpected fields——v0.10.0 及之前 14/14 个单元都过不了官方校验。Claude Code / skills CLI 本地装载会静默忽略多余键，"能装上"掩盖了这一点；Claude 打包 / 上传类校验会硬报错。
+- **改动**：`version` / `display-name` 挪进规范给的扩展点 `metadata`，新增 `license: MIT`；安装器归属指纹从顶层 `slug: <目录名>` 改为「`name` 与目录名一致 + `metadata.publisher: fishzjp/qa-skills`」。`install.sh` / `uninstall.sh` / `verify_install.py` **兼容 ≤0.10.0 的老安装**（顶层 slug 形态照旧认领，升级与卸载不受影响）。只认 `name` 不够：第三方同名 skill 没有 publisher 行，不能被当成单元整体替换——这一点有安装 / 卸载双向测试。
+- **门禁**：`validate_skills.py` 新增规范封闭键集检查、`metadata` 三键齐全与类型检查（字符串值、版本号格式、publisher 值，有 PyYAML 时与标准解析结果比对）；CI 新增独立 job 用官方 `skills-ref`（PyPI 0.1.1）对全部单元做外部对照，规范更新后口径漂移能第一时间暴露。
+- **腾讯 SkillHub 渠道**：该平台要求顶层 `slug` / `displayName` / `version` / `summary` / `license`，与规范互斥。主树保持规范形态；新增 `scripts/build_skillhub.py` 在发布时生成带平台字段的副本（slug 默认取单元名以延续 v0.5.0 既有上架标识，`--slug-prefix` 用于新上架；中文简介来自 `scripts/skillhub-summaries.json`），流程见 RELEASING.md。发布仍需该平台账号的实名认证与 API Token。
+- **对用户的可见影响**：各宿主的装载与触发行为不变（`name` / `description` 原样）；读过顶层 `version:` / `slug:` 的自定义脚本需改读 `metadata.version` / `name`。
+
+### README 快速开始按首次使用路径重排（中英同步）
+
+- **问题**：「固定版本、升级与回退」整节（含锁文件 / 事务目录 / 恢复说明）排在安装与第一次使用之间，新用户要翻过 20 多行边缘场景才看到怎么开口；「检查安装」一节把从克隆仓库运行文件级校验放在前面，而 `npx skills add` 的用户根本没有克隆。
+- **改动**：快速开始改为 1 安装 → 2 确认已装载（试一句 + 让 Agent 列出实际读取的文件；文件级校验折叠为可选）→ 3 提供输入开始测试 → 4 固定版本 / 升级 / 回退（可选）。恢复说明折叠进「安装中断、锁文件与恢复」；「重跑安装器会整体替换本框架已有同名目录」这条升级前就该看到的警示留在正文。
+
 ## [0.10.0] - 2026-12-01
 
 ### 项目质量审计（2026-11-30）：闸门"报绿但实际没判"与示例自洽性修复
@@ -845,7 +860,8 @@ v2 改造：从两个 skill 升级为全生命周期 QA Agent Skills 框架。
 - 双轨产物：markmap（人执行）+ Test Case Schema（机器消费）
 - 早期迭代：test-case-writing 代码驱动增强、两层审查架构、二阶交叉覆盖
 
-[Unreleased]: https://github.com/fishzjp/qa-skills/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/fishzjp/qa-skills/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/fishzjp/qa-skills/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/fishzjp/qa-skills/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/fishzjp/qa-skills/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/fishzjp/qa-skills/compare/v0.8.0...v0.8.1

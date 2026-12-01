@@ -69,7 +69,7 @@ python3 tests/browser/smoke.py
 - [ ] `python3 scripts/validate_skills.py` 通过（与 CI 同一校验：frontmatter / description ≤300 字符 / SKILL.md ≤500 行 / When NOT to Use / core 依赖单元声明 / 引用完整含 md 链接与引用式定义 / 无跨 skill 引用 / 版本一致 / JSON 合法 / 无 eval 越界引用 / 跟踪面白名单 / skills 目录形态）
 - [ ] `python3 scripts/validate_repo.py` 通过（仓库面守门：py 语法 / yml 合法性 / json / 全量 md 链接 / 落地页资产 / 静态双语对 / JSON-LD 版本一致 / skill 清单一致——README 徽章与技能表、`llms.txt`、package.json、core 索引、落地页、issue 模板下拉各处陈述的 skill 数量与名称须与 `skills/` 一致）
 - [ ] 上方公开自检通过：产品与守门单测、安装器语法与冒烟、插件语法；维护者改 / 加 skill 另跑本地 pytest 门
-- [ ] 改动后的 skill 仍符合 [Agent Skills 开放规范](https://agentskills.io/specification)：每个 skill 有 `SKILL.md`，frontmatter 含 `name` 与 `description`（宿主侧规则另见 [Claude Code 文档](https://code.claude.com/docs/en/skills)）
+- [ ] 改动后的 skill 仍符合 [Agent Skills 开放规范](https://agentskills.io/specification)：每个 skill 有 `SKILL.md`，frontmatter 含 `name` 与 `description`，**顶层键只能是规范六键**（`name` / `description` / `license` / `compatibility` / `metadata` / `allowed-tools`）——官方 `skills-ref` 校验器对多余顶层键直接报错；本仓库的 `version` / `display-name` / `publisher`（安装器归属指纹）都写在 `metadata:` 下，由 `validate_skills.py` 与 CI 的官方校验 job 双重把关（宿主侧规则另见 [Claude Code 文档](https://code.claude.com/docs/en/skills)）
 - [ ] 改动影响用例产出的，在 PR 中说明预期影响（正式 Benchmark 复验由维护者在本地黄金集执行，判定标准以冻结的 EXPECTED 门为准；外部贡献者无需自行运行）
 - [ ] 客观指标（可执行性 / 编译 / 真实执行 / 植入 Bug 检出）不依赖 LLM judge，回退即拦截；judge 类指标回退需先排除同源宽容偏差（成对评审大量平局是信号）
 - [ ] 代码示例可独立运行，或已用占位符（如 `<你的测试环境地址>`）标注需替换处

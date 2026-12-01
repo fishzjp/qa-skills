@@ -13,6 +13,18 @@ REPO = Path(__file__).resolve().parents[1]
 CORE_REF = re.compile(r"\.\./core/[\w./-]+\.(?:md|py|ya?ml)\b")
 
 
+PUBLISHER = "fishzjp/qa-skills"
+
+
+def is_ours(frontmatter, unit):
+    """frontmatter 文本（不含 --- 行）是否证明该目录是本框架的 `unit`。"""
+    named = re.search(rf"^name: {re.escape(unit)}$", frontmatter, re.M)
+    published = (re.search(r"^metadata:\s*$", frontmatter, re.M)
+                 and re.search(rf"^  publisher: {re.escape(PUBLISHER)}$", frontmatter, re.M))
+    legacy = re.search(rf"^slug: {re.escape(unit)}$", frontmatter, re.M)
+    return bool((named and published) or legacy)
+
+
 def verify(target, source=REPO / "skills"):
     errors = []
     units = sorted(p.name for p in source.iterdir() if (p / "SKILL.md").is_file())
@@ -25,7 +37,9 @@ def verify(target, source=REPO / "skills"):
             continue
         text = entry.read_text(encoding="utf-8")
         match = re.match(r"\A---\s*\n(.*?)\n---(?:\s*\n|$)", text, re.S)
-        if not match or not re.search(rf"^slug: {re.escape(unit)}$", match[1], re.M):
+        # 归属指纹与 install.sh / uninstall.sh 同口径：name 与目录名一致 + metadata.publisher，
+        # 或 ≤0.10.0 老安装的顶层 `slug: <目录名>`
+        if not match or not is_ours(match[1], unit):
             errors.append(f"Unexpected identity in {unit}/SKILL.md")
         for ref in sorted(set(CORE_REF.findall(text))):
             if not (entry.parent / ref).is_file():

@@ -20,14 +20,21 @@ done
 }
 SRC_ROOT="$REPO_ROOT/skills"
 
-# 归属指纹只认 frontmatter（文件首对 --- 之间）里的 slug 行，与 install.sh / verify_install.py 同口径。
-# 此前对整个 SKILL.md 做 grep：第三方 skill 的正文恰好有一行 `slug: qa`，就会被当成
-# 本框架单元被删除（2026-11-30 工程审计实测）
-frontmatter_slug() {  # $1=单元目录名  $2=SKILL.md 路径
-  awk -v want="slug: $1" '
+# 归属指纹只认 frontmatter（文件首对 --- 之间），与 install.sh / verify_install.py 同口径：
+#   新形态（0.10.1 起）：name 与目录名一致 + metadata 下两空格缩进的 publisher: fishzjp/qa-skills
+#   老形态（≤0.10.0 的安装）：顶层 `slug: <目录名>`
+# 不能只认 name：第三方同名 skill（name 恰好也叫 qa）没有 publisher 行，不能被当成本框架单元整体替换
+# （此前对整个 SKILL.md 做 grep 的版本就这样吞掉过正文含 `slug: qa` 的第三方目录，2026-11-30 实测）
+frontmatter_owns() {  # $1=单元目录名  $2=SKILL.md 路径
+  awk -v name="name: $1" -v publisher="  publisher: fishzjp/qa-skills" -v legacy="slug: $1" '
     NR == 1 { if ($0 != "---") exit 1; fm = 1; next }
     fm && $0 == "---" { exit 1 }
-    fm && $0 == want { ok = 1; exit }
+    fm && $0 == legacy { ok = 1; exit }
+    fm && $0 == name { named = 1 }
+    fm && $0 == "metadata:" { meta = 1; next }
+    fm && meta && $0 == publisher { published = 1 }
+    fm && meta && !/^ / { meta = 0 }
+    fm && named && published { ok = 1; exit }
     END { exit !ok }' "$2" 2>/dev/null
 }
 
@@ -112,8 +119,8 @@ for d in "${SKILL_DIRS[@]}"; do
        || { [ ! -f "$TARGET/$d/test-type-matrix.md" ] && [ ! -f "$TARGET/$d/clarify-pattern.md" ]; }; then
       echo "  跳过 ${d}（非本框架 core 目录）"; skipped=$((skipped + 1)); continue
     fi
-  elif [ -f "$TARGET/$d/SKILL.md" ] && frontmatter_slug "$d" "$TARGET/$d/SKILL.md"; then
-    : # 本框架 skill（frontmatter slug 指纹与 install.sh 的归属校验一致）
+  elif [ -f "$TARGET/$d/SKILL.md" ] && frontmatter_owns "$d" "$TARGET/$d/SKILL.md"; then
+    : # 本框架 skill（归属指纹与 install.sh / verify_install.py 的判定一致）
   else
     echo "  跳过 ${d}（非本框架 skill 目录）"; skipped=$((skipped + 1)); continue
   fi

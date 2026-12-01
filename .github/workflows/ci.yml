@@ -40,18 +40,39 @@ jobs:
       - name: Public checks (no model evaluation)
         run: bash scripts/check.sh
 
+  spec:
+    # 官方 Agent Skills 规范校验（agentskills.io 的 skills-ref 参考实现）。顶层键是封闭集合，
+    # validate_skills.py 钉同一规则；这里用官方实现做外部对照，规范更新后口径漂移能第一时间暴露
+    name: Agent Skills 规范校验（skills-ref）
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install "skills-ref==0.1.1"
+      - name: Validate every skill with the official validator
+        run: |
+          status=0
+          for d in skills/*/; do
+            agentskills validate "$d" || status=1
+          done
+          exit $status
+
   validate:
     # Stable branch-protection name: all matrix jobs must succeed.
     name: 架构红线与语法校验
     if: always()
-    needs: [checks, browser]
+    needs: [checks, browser, spec]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - run: test "$CHECKS_RESULT" = success && test "$BROWSER_RESULT" = success
+      - run: test "$CHECKS_RESULT" = success && test "$BROWSER_RESULT" = success && test "$SPEC_RESULT" = success
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
+          SPEC_RESULT: ${{ needs.spec.result }}
 
   browser:
     name: Website behavior
