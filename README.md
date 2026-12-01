@@ -111,10 +111,10 @@ python3 scripts/verify_install.py ~/.agents/skills
 完整流程会在需求澄清、执行策略、Bug 定性与预算裁决处等待你确认。只需要一步时，直接使用下面对应的请求。
 
 ### 4. 固定版本、升级与回退（可选）
-默认命令跟随 GitHub 源，不等于锁定最新 Release。需要可重复安装时，使用已发布的 Git tag（下例为 v0.10.0，其余版本见 [Releases](https://github.com/fishzjp/qa-skills/releases)）：
+默认命令跟随 GitHub 源，不等于锁定最新 Release。需要可重复安装时，使用已发布的 Git tag（下例为 v0.10.1，其余版本见 [Releases](https://github.com/fishzjp/qa-skills/releases)）：
 
 ```bash
-git clone --branch v0.10.0 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
+git clone --branch v0.10.1 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
 cd qa-skills-stable
 ./install.sh --target ~/.agents/skills
 ```
@@ -221,6 +221,8 @@ Bug 条目 / 回归清单 → 测试报告
 以下是**历史实验结果**，并非对当前工作区重新评测，也不代表每个模型、每个宿主都能获得同样提升。数字来自早期 12 任务的注入式 On/Off 对照及后续执行专项复验，具体见逐项口径。同一对照内模型与评测链路相同；裁判类指标采用与生成模型不同源的裁判。各轮样本量与任务范围不同，不能合并计算。
 
 版本对应的证据请看[里程碑 Release 增益矩阵快照](https://github.com/fishzjp/qa-skills/releases)，后续变更与勘误见 [CHANGELOG](./CHANGELOG.md)；[examples/](./examples/) 展示单任务产出。评测 harness、任务池与原始数据在维护者本地维护，不随仓库分发。
+
+最新快照是 v0.9.0（弱档段位全量 27 任务）；v0.9.0 说明里提到的中档段位全量矩阵尚未补齐，进度与阻塞公开跟踪在 [Issue #16](https://github.com/fishzjp/qa-skills/issues/16)。
 
 <details>
 <summary><strong>展开历史指标、成本与适用边界</strong></summary>

@@ -111,10 +111,10 @@ Inputs can be text, a PRD, API documentation or existing cases. Code adds implem
 The full workflow pauses for clarification, execution strategy, bug classification and budget decisions. For one stage only, use a request from the table below.
 
 ### 4. Pin a version, upgrade or roll back (optional)
-The default command follows the GitHub source; it does not pin the latest Release. For repeatable installation, use a published Git tag (v0.10.0 in the example below; other versions are listed under [Releases](https://github.com/fishzjp/qa-skills/releases)):
+The default command follows the GitHub source; it does not pin the latest Release. For repeatable installation, use a published Git tag (v0.10.1 in the example below; other versions are listed under [Releases](https://github.com/fishzjp/qa-skills/releases)):
 
 ```bash
-git clone --branch v0.10.0 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
+git clone --branch v0.10.1 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
 cd qa-skills-stable
 ./install.sh --target ~/.agents/skills
 ```
@@ -222,6 +222,8 @@ See the [RELEASING installation matrix](./RELEASING.md#安装形态实测矩阵�
 These are **historical experiment results**, not a fresh evaluation of this checkout or a guarantee for every model and host. The figures come from an early 12-task injected On/Off evaluation and later execution-specific checks, as detailed below. Each comparison uses the same model and harness within its On/Off pair. Judge-based metrics use a different model family from the generator. Rounds differ in sample size and task scope; do not combine them.
 
 For version-specific evidence, see the [milestone Release snapshots](https://github.com/fishzjp/qa-skills/releases); the [CHANGELOG](./CHANGELOG.md) records later changes and corrections. [Examples](./examples/) show individual outputs. The harness, task pool and raw data are maintained locally and are not included in this repository.
+
+The latest snapshot is v0.9.0 (27 tasks at the weakest tier). The mid-tier full matrix mentioned in the v0.9.0 notes has not been run yet; progress and blockers are tracked publicly in [Issue #16](https://github.com/fishzjp/qa-skills/issues/16).
 
 <details>
 <summary><strong>Historical metrics, costs and limitations</strong></summary>

@@ -3,7 +3,7 @@
 本项目所有显著变更都记录在此，格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [0.10.1] - 2026-12-01
 
 ### frontmatter 对齐 Agent Skills 规范：顶层键只留规范六键，扩展信息进 metadata
 
@@ -860,7 +860,8 @@ v2 改造：从两个 skill 升级为全生命周期 QA Agent Skills 框架。
 - 双轨产物：markmap（人执行）+ Test Case Schema（机器消费）
 - 早期迭代：test-case-writing 代码驱动增强、两层审查架构、二阶交叉覆盖
 
-[Unreleased]: https://github.com/fishzjp/qa-skills/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/fishzjp/qa-skills/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/fishzjp/qa-skills/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/fishzjp/qa-skills/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/fishzjp/qa-skills/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/fishzjp/qa-skills/compare/v0.8.0...v0.8.1

@@ -3,7 +3,7 @@ name: core
 description: "qa-skills shared knowledge base — dependency, NOT triggerable: executability standards, evidence grading, risk model, type matrix, templates, scripts. Never invoke standalone; always install with the skills, or references break. 共享知识库（依赖单元，非触发 skill）：承载全系列引用的方法/模板/脚本。任何测试任务不要独立触发；装其他 skill 必须连装。"
 license: MIT
 metadata:
-  version: "0.10.0"
+  version: "0.10.1"
   display-name: "QA 共享知识库"
   publisher: fishzjp/qa-skills
 ---
