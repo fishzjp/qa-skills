@@ -15,7 +15,7 @@ import tempfile
 
 from verify_install import verify
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 SKILLS_CLI_VERSION = "1.7.4"
 
 

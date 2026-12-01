@@ -15,12 +15,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "skills" / "core" / "scripts"))
 
 import case_lint  # noqa: E402
 
-EXAMPLES = REPO / "examples"
+EXAMPLES = REPO / "examples" / "comparisons"
 
 PREAMBLE = """## 导读
 
@@ -314,7 +314,7 @@ class BookkeepingTests(unittest.TestCase):
 
 
 class RealCorpusDiscriminationTests(unittest.TestCase):
-    """examples/ 是真实评测产出：框架产出应过闸门，无框架产出应被判红。"""
+    """examples/comparisons/ 是真实评测产出：框架产出应过闸门，无框架产出应被判红。"""
 
     def _errors(self, name):
         path = EXAMPLES / name

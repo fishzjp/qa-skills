@@ -20,7 +20,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 PLUGIN = REPO / ".dsh/plugins/qa-skills.js"
 SKILLS = REPO / "skills"
 

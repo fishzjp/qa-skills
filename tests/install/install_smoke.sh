@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 安装器行为冒烟（CI 与本地同一入口）：bash tests/install_smoke.sh
+# 安装器行为冒烟（CI 与本地同一入口）：bash tests/install/install_smoke.sh
 # bash -n 只保语法不保行为——本脚本锁住四条真实契约：
 #   1. copy 安装完整（单元齐 + core 指纹文件 + 版本标识）
 #   2. 重装幂等（覆盖自己装的目录不报错）
@@ -11,7 +11,7 @@ set -euo pipefail
 
 # pwd -P 取物理路径，与 install.sh 的 REPO_ROOT 同口径：仓库经 symlink 别名访问时
 # （macOS 的 /tmp、/var 即系统级实例），逻辑路径下 --link 断言"软链指向本仓库"必然不等
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 TD="$(mktemp -d)"
 trap 'rm -rf "$TD"' EXIT
 

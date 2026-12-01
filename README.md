@@ -2,8 +2,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/hero-dark.png">
-    <img src="./assets/hero.png" alt="QA Skills —— 知识 × 工具 × 决策的测试工程 Skill 框架：十轴类型决策矩阵与完整测试流水线" width="800">
+    <source media="(prefers-color-scheme: dark)" srcset="./website/assets/hero-dark.png">
+    <img src="./website/assets/hero.png" alt="QA Skills —— 知识 × 工具 × 决策的测试工程 Skill 框架：十轴类型决策矩阵与完整测试流水线" width="800">
   </picture>
 </p>
 
@@ -86,7 +86,7 @@ cd qa-skills
 <summary><strong>文件级检查（可选，从克隆仓库运行）</strong></summary>
 
 ```bash
-python3 scripts/verify_install.py ~/.agents/skills
+python3 scripts/install/verify_install.py ~/.agents/skills
 ```
 
 请从与安装版本相同的 tag/commit 运行校验器：它验证完整单元、辅助文件与 core 引用（安装目标应包含下方[技能清单](#选择-skill)中的目录及 `core/`，例如 `qa/SKILL.md` 与 `core/executability.md`），不调用模型，也不能证明宿主已装载或输出质量。skills.sh 安装不会克隆仓库，需要这一步时另行克隆。**只有仓库 `install.sh` 会额外写入 `qa-skills.VERSION`（版本、commit、安装方式与来源）**，没有该文件不代表其他安装方式失败。
@@ -175,7 +175,7 @@ PRD / 代码 ──（文档不足时先探索）
 Bug 条目 / 回归清单 → 测试报告
 ```
 
-- **可执行的用例**：写清前置条件、操作入口、步骤、可判定结果与异步时限。标准见 [executability.md](./skills/core/executability.md)，完整产物见[用例示例](./examples/test-cases_with-skills.md)。
+- **可执行的用例**：写清前置条件、操作入口、步骤、可判定结果与异步时限。标准见 [executability.md](./skills/core/executability.md)，完整产物见[用例示例](./examples/comparisons/test-cases_with-skills.md)。
 - **有证据的范围决策**：证据分级 E0–E4；风险评级附依据，十个测试类型逐一决定纳入、深度或排除，记录在可校验的 `type_scope` 中。
 - **按需装载**：SKILL.md 保留触发边界与工作流，方法和模板放在 `core/`、`references/` 中。宿主支持子会话时按阶段隔离上下文；否则用顺序会话与文件衔接，具体遵循效果仍需在该宿主验证。
 - **跨会话知识**：阶段状态留在产物文件中；可复用的项目经验由 `qa-memory` 管理，避免与流水线状态混写。
@@ -280,13 +280,16 @@ Bug 条目 / 回归清单 → 测试报告
 skills/       产品：各 skill 的 SKILL.md、references/、templates/、scripts/
   core/       共享知识库，文件索引见 core/SKILL.md
 examples/     真实 On/Off 产出与判读指南
-scripts/      架构与仓库校验器
-tests/        产品脚本、守门脚本回归测试与安装器冒烟
+  comparisons/  五组对照样例；first-task/、first-bug-hunt/ 为上手练习
+website/      官网落地页源文件 index.html 与图片、字体（assets/）
+scripts/      仓库工具，check.sh 为统一门禁入口
+  gates/      架构与仓库校验器
+  build/      官网与 SkillHub 发布副本的构建脚本
+  install/    安装验证：verify_install.py 与 skills CLI 冒烟
+tests/        回归测试：skills/（产品脚本）、repo/（守门与构建）、install/（安装器）、browser/（官网）
 .dsh/         历史 dsh 插件兼容代码与配置
-assets/       README / 社交图片与落地页字体
 install.sh    仓库安装器（拷贝或软链）
 uninstall.sh  对应卸载器
-index.html    官网落地页源文件
 llms.txt      机器可读产品摘要
 skills.sh.json  skills.sh 仓库页的分组展示配置（不影响安装）
 ```

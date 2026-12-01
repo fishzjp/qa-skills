@@ -6,15 +6,15 @@ import re
 import tempfile
 import unittest
 
-REPO = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location('build_site', REPO / 'scripts/build_site.py')
+REPO = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location('build_site', REPO / 'scripts/build/build_site.py')
 build_site = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build_site)
 
 
 class SiteBuildTests(unittest.TestCase):
     def test_english_has_static_identity_canonical_and_alternates(self):
-        source = (REPO / 'index.html').read_text(encoding='utf-8')
+        source = (REPO / 'website/index.html').read_text(encoding='utf-8')
         page = build_site.render(source, True)
         self.assertIn('<html lang="en" class="lang-en">',page)
         self.assertIn('<title>' + build_site.EN_TITLE + '</title>',page)
@@ -31,7 +31,7 @@ class SiteBuildTests(unittest.TestCase):
         self.assertEqual(faq['mainEntity'][0]['name'], 'What is qa-skills? Does it cost money?')
 
     def test_localized_content_and_sharing_metadata_match_each_route(self):
-        source = (REPO / 'index.html').read_text(encoding='utf-8')
+        source = (REPO / 'website/index.html').read_text(encoding='utf-8')
         for english in (False, True):
             page = build_site.render(source, english)
             parser = build_site.FAQContent()
@@ -61,7 +61,7 @@ class SiteBuildTests(unittest.TestCase):
             build_site.build(root)
             self.assertEqual({p.name for p in root.iterdir()},
                              {'index.html','en','assets','og.jpg','llms.txt','sitemap.xml'})
-            self.assertEqual((root/'assets/fonts/OFL.txt').read_bytes(), (REPO/'assets/fonts/OFL.txt').read_bytes())
+            self.assertEqual((root/'assets/fonts/OFL.txt').read_bytes(), (REPO/'website/assets/fonts/OFL.txt').read_bytes())
             self.assertTrue((root/'en/index.html').is_file())
             self.assertIn(build_site.BASE+'en/',(root/'sitemap.xml').read_text())
 

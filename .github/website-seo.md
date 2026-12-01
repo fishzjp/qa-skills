@@ -1,6 +1,6 @@
 # GitHub Pages SEO 维护
 
-网站源是 `index.html`；`scripts/build_site.py` 从同一源构建中文根页和 `/en/`，并输出 sitemap、分享图片、llms.txt 与自托管字体。只维护这一份双语源，不直接编辑 `_site/`。不混入本地规划、评测和运行产物。
+网站源是 `website/index.html`；`scripts/build/build_site.py` 从同一源构建中文根页和 `/en/`，并输出 sitemap、分享图片、llms.txt 与自托管字体。只维护这一份双语源，不直接编辑 `_site/`。不混入本地规划、评测和运行产物。
 
 ## 页面维护约定
 

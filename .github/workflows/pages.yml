@@ -1,4 +1,4 @@
-# 宣传落地页部署：index.html / assets/og.jpg / llms.txt 变更合入 main 后自动发布到 GitHub Pages
+# 宣传落地页部署：website/ 下的落地页源码与资源、llms.txt 变更合入 main 后自动发布到 GitHub Pages
 # 同一源生成中文根页、静态 /en/、sitemap、llms 与含许可的字体；不携带私有规划与评测文件
 # llms.txt 随站部署：本产品的检索者与买家大量是 AI agent，站点根提供机器可读摘要（GEO）
 name: pages
@@ -6,7 +6,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'assets/og.jpg', 'assets/fonts/**', 'llms.txt', 'requirements-dev.txt', 'scripts/validate_repo.py', 'scripts/build_site.py', '.github/workflows/pages.yml']
+    paths: ['website/index.html', 'website/assets/**', 'llms.txt', 'requirements-dev.txt', 'scripts/gates/validate_repo.py', 'scripts/build/build_site.py', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -39,13 +39,13 @@ jobs:
         run: python3 -m pip install -r requirements-dev.txt
 
       - name: 落地页与门面守门（资产引用 / 文档链接 / YAML 合法性）
-        run: python3 scripts/validate_repo.py
+        run: python3 scripts/gates/validate_repo.py
 
       - name: Configure Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
 
       - name: Build static language pages and licensed assets
-        run: python3 scripts/build_site.py
+        run: python3 scripts/build/build_site.py
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5

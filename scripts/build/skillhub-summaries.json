@@ -1,5 +1,5 @@
 {
-  "_comment": "腾讯 SkillHub 发布副本的中文简介（scripts/build_skillhub.py 默认读取；skillhub.cn 的 summary 字段）。主树 SKILL.md 的 description 是双语 / 英文触发文案，直接当简介不合适。",
+  "_comment": "腾讯 SkillHub 发布副本的中文简介（scripts/build/build_skillhub.py 默认读取；skillhub.cn 的 summary 字段）。主树 SKILL.md 的 description 是双语 / 英文触发文案，直接当简介不合适。",
   "qa": "端到端 QA 流水线编排：从需求澄清到测试报告，带人工检查点，可断点续跑。",
   "requirement-analysis": "需求建模与澄清：把 PRD / Issue 整理成可测的需求模型，暴露歧义与矛盾。",
   "test-strategy": "证据驱动的测试策略：风险地图 + 十轴测试类型范围与深度预算。",

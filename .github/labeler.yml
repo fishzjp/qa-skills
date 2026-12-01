@@ -24,5 +24,4 @@ documentation:
       - any-glob-to-any-file:
           - "*.md"
           - "examples/**"
-          - "assets/**"
-          - "index.html"
+          - "website/**"

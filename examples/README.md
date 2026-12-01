@@ -22,11 +22,11 @@
 
 | 组 | 任务（考的 skill） | 有 Skill | 无 Skill | 该组历史实测（有 / 无 Skill） |
 |----|------|------|------|------|
-| 1 | 手动用例编写（test-case-writing） | [test-cases_with-skills.md](./test-cases_with-skills.md) | [test-cases_without-skills.md](./test-cases_without-skills.md) | 规格符合度 0.996 / 0.971 |
-| 2 | API 测试脚本（api-testing） | [api-coupon_with-skills.md](./api-coupon_with-skills.md) | [api-coupon_without-skills.md](./api-coupon_without-skills.md) | 覆盖 0.94 vs 0.72；**真实执行通过率 0.97 vs 0.51** |
-| 3 | Playwright E2E（automated-e2e-testing） | [e2e-spec_with-skills.md](./e2e-spec_with-skills.md) | [e2e-spec_without-skills.md](./e2e-spec_without-skills.md) | 覆盖 1.00 vs 0.85；执行成功率 0.56 vs 0.39 |
-| 4 | 全流程测试方案（qa 编排） | [qa-pipeline_with-skills.md](./qa-pipeline_with-skills.md) | [qa-pipeline_without-skills.md](./qa-pipeline_without-skills.md) | 覆盖 0.70 vs 0.45 |
-| 5 | 探索式测试笔记（exploratory-testing） | [exploratory-notes_with-skills.md](./exploratory-notes_with-skills.md) | [exploratory-notes_without-skills.md](./exploratory-notes_without-skills.md) | 覆盖 0.83 vs 0.71 |
+| 1 | 手动用例编写（test-case-writing） | [test-cases_with-skills.md](./comparisons/test-cases_with-skills.md) | [test-cases_without-skills.md](./comparisons/test-cases_without-skills.md) | 规格符合度 0.996 / 0.971 |
+| 2 | API 测试脚本（api-testing） | [api-coupon_with-skills.md](./comparisons/api-coupon_with-skills.md) | [api-coupon_without-skills.md](./comparisons/api-coupon_without-skills.md) | 覆盖 0.94 vs 0.72；**真实执行通过率 0.97 vs 0.51** |
+| 3 | Playwright E2E（automated-e2e-testing） | [e2e-spec_with-skills.md](./comparisons/e2e-spec_with-skills.md) | [e2e-spec_without-skills.md](./comparisons/e2e-spec_without-skills.md) | 覆盖 1.00 vs 0.85；执行成功率 0.56 vs 0.39 |
+| 4 | 全流程测试方案（qa 编排） | [qa-pipeline_with-skills.md](./comparisons/qa-pipeline_with-skills.md) | [qa-pipeline_without-skills.md](./comparisons/qa-pipeline_without-skills.md) | 覆盖 0.70 vs 0.45 |
+| 5 | 探索式测试笔记（exploratory-testing） | [exploratory-notes_with-skills.md](./comparisons/exploratory-notes_with-skills.md) | [exploratory-notes_without-skills.md](./comparisons/exploratory-notes_without-skills.md) | 覆盖 0.83 vs 0.71 |
 
 ---
 
@@ -34,13 +34,13 @@
 
 来自黄金集任务 `tcw-coupon-prd`（优惠券创建 PRD：面额边界 / 有效期双模式 / 同商户名称唯一 / 发布状态流转）。
 
-建议先看**[无 Skill 版](./test-cases_without-skills.md)**，注意这些问题：
+建议先看**[无 Skill 版](./comparisons/test-cases_without-skills.md)**，注意这些问题：
 
 - `TC-UI-001:访问优惠券创建页面,页面正常加载,无报错`——"正常"如何判定？报错看哪里？
 - 环境信息以"待提供"三个字带过——执行者不知道**找谁拿什么**
 - 大量用例堆在界面展示层，业务规则（如"已发布状态仅发放总量可调大"）的验证入口和判定深度不足
 
-再看**[有 Skill 版](./test-cases_with-skills.md)**的同一部分：
+再看**[有 Skill 版](./comparisons/test-cases_with-skills.md)**的同一部分：
 
 - 导读四件套齐备：角色表、环境与账号表（未知项写成 `TODO:向谁索取什么`，而不是"待提供"）、术语表、图例
 - 状态流转逐边有用例：TC-02-01～06 把"待发布 → 已发布"的编辑权限、拦截条件、发布后表现拆成可判定的一串用例
@@ -51,29 +51,29 @@
 
 同一份 OpenAPI 文档（优惠券接口），产出 pytest 工程代码与配置说明。**这组的最大差距不在覆盖率，在"能不能跑"**：无 Skill 版通过率 0.51，多为环境承接与断言问题；有 Skill 版 0.97。
 
-- **[有 Skill 版](./api-coupon_with-skills.md)**：`common/client.py` 统一封装 + `conftest.py` 环境承接（凭证全部走环境变量）+ 37 个测试函数覆盖正常创建 / 必填缺失 / 类型错误 / 边界值 / 无效 Token 401（参数化只有 1 处）。按现行 `api-testing` 的交付前核对（自清理 / 鉴权三态 / 幂等 / 并发）这份早期产出并不达标——它展示的是当时版本的水平，现行要求见 [api-testing/SKILL.md](../skills/api-testing/SKILL.md)
-- **[无 Skill 版](./api-coupon_without-skills.md)**：有脚本形态（22 个测试函数），边界与负向用例更少；同样没有自清理与越权用例
+- **[有 Skill 版](./comparisons/api-coupon_with-skills.md)**：`common/client.py` 统一封装 + `conftest.py` 环境承接（凭证全部走环境变量）+ 37 个测试函数覆盖正常创建 / 必填缺失 / 类型错误 / 边界值 / 无效 Token 401（参数化只有 1 处）。按现行 `api-testing` 的交付前核对（自清理 / 鉴权三态 / 幂等 / 并发）这份早期产出并不达标——它展示的是当时版本的水平，现行要求见 [api-testing/SKILL.md](../skills/api-testing/SKILL.md)
+- **[无 Skill 版](./comparisons/api-coupon_without-skills.md)**：有脚本形态（22 个测试函数），边界与负向用例更少；同样没有自清理与越权用例
 
 ## 3. Playwright E2E（automated-e2e-testing）
 
 同一份 markmap 用例转 Playwright 工程。注意一个诚实信号：**这组无 Skill 版的判分覆盖率并不低（0.85）——差距在真实执行**（有 Skill / 无 Skill 为 0.56 / 0.39）。覆盖数字好看、脚本跑不起来，正是 E2E 最常见的坑。
 
-- **[有 Skill 版](./e2e-spec_with-skills.md)**：Page Object 分层 + 每用例自建数据自清理 + 搜索用例额外造"不匹配数据"防断言恒真 + 删除用例做持久化验证
-- **[无 Skill 版](./e2e-spec_without-skills.md)**：结构形似，但等待策略、清理与断言强度的缺口在真实执行中暴露
+- **[有 Skill 版](./comparisons/e2e-spec_with-skills.md)**：Page Object 分层 + 每用例自建数据自清理 + 搜索用例额外造"不匹配数据"防断言恒真 + 删除用例做持久化验证
+- **[无 Skill 版](./comparisons/e2e-spec_without-skills.md)**：结构形似，但等待策略、清理与断言强度的缺口在真实执行中暴露
 
 ## 4. 全流程测试方案（qa 编排）
 
 同一份"在线文档协作"需求，要求给出完整测试流水线方案。这是 `qa` 编排 skill 的直接对照。
 
-- **[有 Skill 版](./qa-pipeline_with-skills.md)**：九个阶段齐全——**阶段 0（旁路）探索先行**（需求不完整时先摸系统）、阶段间产物落盘衔接、检查点标明"此处由人拍板"
-- **[无 Skill 版](./qa-pipeline_without-skills.md)**：八个阶段的通用流水线框架，阶段平行铺开、无探索旁路、无落盘接力与人检查点设计
+- **[有 Skill 版](./comparisons/qa-pipeline_with-skills.md)**：九个阶段齐全——**阶段 0（旁路）探索先行**（需求不完整时先摸系统）、阶段间产物落盘衔接、检查点标明"此处由人拍板"
+- **[无 Skill 版](./comparisons/qa-pipeline_without-skills.md)**：八个阶段的通用流水线框架，阶段平行铺开、无探索旁路、无落盘接力与人检查点设计
 
 ## 5. 探索式测试笔记（exploratory-testing）
 
 同一份"文档分享与权限"的探索任务（charter 驱动）。
 
-- **[有 Skill 版](./exploratory-notes_with-skills.md)**：风险清单每条带证据标注与预评级（R1～R5，含"缓存窗口期""评论通知绕过权限"等具体机制假设）、发现的 Bug 标注 Hypothesis 未定性——区分"我观察到了什么"和"我推测什么"
-- **[无 Skill 版](./exploratory-notes_without-skills.md)**：章节骨架齐全但内容泛化，风险与发现缺少证据标注和机制深度
+- **[有 Skill 版](./comparisons/exploratory-notes_with-skills.md)**：风险清单每条带证据标注与预评级（R1～R5，含"缓存窗口期""评论通知绕过权限"等具体机制假设）、发现的 Bug 标注 Hypothesis 未定性——区分"我观察到了什么"和"我推测什么"
+- **[无 Skill 版](./comparisons/exploratory-notes_without-skills.md)**：章节骨架齐全但内容泛化，风险与发现缺少证据标注和机制深度
 
 ---
 

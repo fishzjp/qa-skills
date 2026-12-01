@@ -7,8 +7,8 @@ import subprocess
 import tempfile
 import unittest
 
-REPO = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("verify_install", REPO / "scripts/verify_install.py")
+REPO = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("verify_install", REPO / "scripts" / "install" / "verify_install.py")
 verify_install = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verify_install)
 
@@ -267,6 +267,17 @@ class InstallationTests(unittest.TestCase):
         for script in ("install.sh", "uninstall.sh"):
             result = subprocess.run(["bash", str(self.source / script), "--help"], capture_output=True)
             self.assertEqual(result.returncode, 0)
+
+
+class ShellSyntaxTests(unittest.TestCase):
+    """bash -n 并入 pytest 口径：安装器带 EXIT trap，尾部语法错误时进程仍以 0 退出
+    （2026-12-01 目录重构实测：一行提示语丢了收尾引号，returncode 断言全绿），
+    只有语法检查能拦——此前它只在 scripts/check.sh 里，本地 pytest 门看不到。"""
+
+    def test_shell_scripts_parse(self):
+        for rel in ("install.sh", "uninstall.sh", "scripts/check.sh", "tests/install/install_smoke.sh"):
+            result = subprocess.run(["bash", "-n", str(REPO / rel)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, f"{rel}: {result.stderr.strip()}")
 
 
 if __name__ == "__main__":

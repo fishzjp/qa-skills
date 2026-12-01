@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "skills/core/scripts"))
 import explore_note_check as enc  # noqa: E402
 
@@ -198,7 +198,7 @@ class RealHeadingAndRiskLayoutTests(unittest.TestCase):
         self.assertNotIn("W4", self._codes(text)[1])
 
     def test_public_examples_reflect_their_real_fields(self):
-        with_skills = (REPO / "examples" / "exploratory-notes_with-skills.md").read_text(encoding="utf-8")
+        with_skills = (REPO / "examples" / "comparisons" / "exploratory-notes_with-skills.md").read_text(encoding="utf-8")
         errors, warnings = self._codes(with_skills)
         self.assertEqual(errors, [])                       # `### R1：` 小标题形态的风险都带了等级
         self.assertIn("W4", warnings)                     # 历史产物的测试想法确实没标归属

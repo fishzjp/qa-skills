@@ -1,4 +1,4 @@
-"""scripts/build_skillhub.py：腾讯 SkillHub 发布副本生成器。
+"""scripts/build/build_skillhub.py：腾讯 SkillHub 发布副本生成器。
 
 SkillHub 的发布规范要求顶层 slug / displayName / version / summary / license，与 Agent Skills 规范
 （顶层键封闭集合）互斥——主树保持规范形态，副本由本脚本生成。这里钉住：五个字段齐全且来源正确、
@@ -10,18 +10,18 @@ import tempfile
 import unittest
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 
 
-def _load(name):
-    spec = importlib.util.spec_from_file_location(name, REPO / "scripts" / f"{name}.py")
+def _load(name, group="build"):
+    spec = importlib.util.spec_from_file_location(name, REPO / "scripts" / group / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
 bh = _load("build_skillhub")
-vs = _load("validate_skills")
+vs = _load("validate_skills", "gates")
 
 
 def _frontmatter(text):

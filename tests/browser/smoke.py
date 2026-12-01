@@ -12,7 +12,7 @@ from pathlib import Path
 import threading
 import tempfile
 import sys
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "build"))
 from build_site import build
 
 from playwright.sync_api import sync_playwright

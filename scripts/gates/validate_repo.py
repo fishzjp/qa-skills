@@ -12,9 +12,9 @@ validate_skills 守 skills/ 内容架构；本脚本守"仓库机体"——以�
      CHANGELOG / AGENTS / examples / .github 模板）的 ](...) 链接与 <img src> /
      <source srcset> 的本地目标必须存在（外链、锚点、data: 跳过；此前只扫根目录
      *.md，examples/ 与 .github/ 处于门禁真空——2026-10-10 对抗审查）
-  5. 落地页资产：index.html 引用的本地 src/href/srcset 必须存在。pages.yml 只负责搬运
+  5. 落地页资产：website/index.html 引用的本地 src/href/srcset 必须存在。pages.yml 只负责搬运
      （cp 不校验引用完整性），引用了不存在的配图 = CI 绿、线上破图
-  6. 落地页静态双语对：index.html 的 zh-only / en-only 计数相等且序列相邻交替
+  6. 落地页静态双语对：website/index.html 的 zh-only / en-only 计数相等且序列相邻交替
      （成对性此前只活在提交信息里的人工实测，缺一半照绿——2026-10-10 对抗审查）
   7. 落地页 JSON-LD softwareVersion 与 package.json version 一致
      （GEO 层机器可读事实不得陈旧，曾停更两个版本）
@@ -26,7 +26,7 @@ validate_skills 守 skills/ 内容架构；本脚本守"仓库机体"——以�
 
 无 git 环境时 git 类校验显式打印跳过（不静默假绿）；未装 PyYAML 时 YAML 门 **FAIL 而非跳过**
 （2026-09-03 骗绿事故后的纪律：门禁缺依赖 = 门没跑 = 不能绿。CI 由「安装测试依赖」步骤保证）。
-用法：python3 scripts/validate_repo.py（仓库根或任意目录均可）
+用法：python3 scripts/gates/validate_repo.py（仓库根或任意目录均可）
 退出码：0 通过 / 1 有违规
 """
 import json
@@ -44,7 +44,9 @@ except ImportError:
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _gate_common import extract_local_refs, fence_error, find_git  # noqa: E402
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
+SITE_PAGE = "website/index.html"   # 落地页源文件（仓内路径）：资产 / 双语对 / JSON-LD / 清单各门的统一入口
+SITE_BUILDER = "scripts/build/build_site.py"
 
 
 def tracked_files(suffixes, errors):
@@ -139,8 +141,9 @@ def check_md_links(root, files, errors):
 
 
 def check_html_assets(root, errors):
-    """index.html 引用的本地资源存在性（落地页只发布 index.html + assets/，引用断了就是线上破图）。"""
-    page = root / "index.html"
+    """index.html 引用的本地资源存在性（相对页面所在目录解析；落地页只发布 index.html + assets/，
+    引用断了就是线上破图）。"""
+    page = root / SITE_PAGE
     if not page.exists():
         print("(i) 未检出 index.html——跳过落地页资产校验")
         return 0
@@ -148,9 +151,11 @@ def check_html_assets(root, errors):
     for line_no, raw, path in extract_local_refs(page.read_text(encoding="utf-8-sig")):
         n += 1
         # Static language route is generated from index.html by the site builder.
-        if path == "en/" and (root / "scripts/build_site.py").is_file():
+        if path == "en/" and (root / SITE_BUILDER).is_file():
             continue
-        if not (root / path.lstrip("/")).exists():
+        # 相对页面所在目录解析，与部署布局同构（_site/index.html 与 _site/assets/ 同级）；
+        # 页面不在仓库根时按仓库根解析会误报 / 误放行（2026-12-01 目录重构实测）
+        if not (page.parent / path.lstrip("/")).exists():
             errors.append(f"index.html:{line_no}: 引用的资源不存在 ({raw})")
     return n
 
@@ -163,7 +168,7 @@ def check_bilingual_pairs(root, errors):
     相邻交替破坏（连续两个同类）即报——当前页面全部为相邻兄弟形态，本规则同时
     钉住"新增成对元素必须相邻"的既有设计约定。返回检查的元素总数。
     """
-    page = root / "index.html"
+    page = root / SITE_PAGE
     if not page.exists():
         return 0
 
@@ -207,7 +212,7 @@ def check_jsonld_version(root, errors):
     GEO 层的机器可读版本事实不得陈旧（该字段曾停更两个版本——RELEASING §2 已列为
     发版检查项，本门把它从人工检查单机制化为常驻校验）。返回是否执行了比对。
     """
-    page = root / "index.html"
+    page = root / SITE_PAGE
     pkg = root / "package.json"
     if not page.exists() or not pkg.exists():
         return False
@@ -332,7 +337,7 @@ def check_skill_inventory(root, names, errors):
         checks += 1
 
     # 5) 落地页：技能目录链接 + 跑马灯 + 计数陈述
-    text = read("index.html")
+    text = read(SITE_PAGE)
     if text is not None:
         _flag_names(errors, "index.html", set(re.findall(r"tree/main/skills/([a-z0-9-]+)", text)),
                     expected, "技能目录")

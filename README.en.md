@@ -2,8 +2,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/hero-dark.png">
-    <img src="./assets/hero.png" alt="QA Skills — a QA engineering skill framework built on knowledge × tools × decisions, featuring the ten-axis test-type decision matrix and the full testing pipeline" width="800">
+    <source media="(prefers-color-scheme: dark)" srcset="./website/assets/hero-dark.png">
+    <img src="./website/assets/hero.png" alt="QA Skills — a QA engineering skill framework built on knowledge × tools × decisions, featuring the ten-axis test-type decision matrix and the full testing pipeline" width="800">
   </picture>
 </p>
 
@@ -86,7 +86,7 @@ Refresh skills or start a new session as your host requires. Try: “Use test-st
 <summary><strong>File-level check (optional, run from a clone)</strong></summary>
 
 ```bash
-python3 scripts/verify_install.py ~/.agents/skills
+python3 scripts/install/verify_install.py ~/.agents/skills
 ```
 
 Run the verifier from the same tag/commit used for installation. It checks all expected units, helper files and core references (the destination should contain the directories in the [skill list](#choose-a-skill) plus `core/`, including `qa/SKILL.md` and `core/executability.md`); it invokes no model and does not establish host loading or output quality. A skills.sh install does not create a clone: clone the repository if you want this step. **Only the repository's `install.sh` writes `qa-skills.VERSION` (version, commit, installation method and source)**; its absence does not mean another installation method failed.
@@ -176,7 +176,7 @@ Execution records + defect evidence ⏸ bug classification
 Bug entries / regression list → report
 ```
 
-- **Executable cases**: explicit preconditions, entry points, steps, testable outcomes and time limits for asynchronous behavior. See [executability.md](./skills/core/executability.md) and the [complete case example](./examples/test-cases_with-skills.md).
+- **Executable cases**: explicit preconditions, entry points, steps, testable outcomes and time limits for asynchronous behavior. See [executability.md](./skills/core/executability.md) and the [complete case example](./examples/comparisons/test-cases_with-skills.md).
 - **Evidence-backed scope**: evidence levels E0–E4, justified risk ratings, and explicit inclusion, depth or exclusion decisions for all ten test types, recorded in a validated `type_scope`.
 - **On-demand loading**: SKILL.md holds trigger boundaries and workflows; `core/` and `references/` hold methods and templates. Hosts with sub-sessions isolate stages; others use sequential sessions and files. Instruction-following quality still needs validation on each host.
 - **Cross-session knowledge**: stage state stays in output files; `qa-memory` manages reusable project knowledge separately.
@@ -281,13 +281,16 @@ Pre-registered gates: 4/7 under the same-family judge, 5/8 under the heterogeneo
 skills/       Product: each skill's SKILL.md, references/, templates/, scripts/
   core/       Shared knowledge base; file index in core/SKILL.md
 examples/     Real On/Off outputs and interpretation guide
-scripts/      Architecture and repository validators
-tests/        Product / gate regression tests and installer smoke checks
+  comparisons/  The five comparison pairs; first-task/ and first-bug-hunt/ are hands-on walkthroughs
+website/      Landing-page source (index.html) with images and fonts (assets/)
+scripts/      Repository tooling; check.sh is the single gate entry point
+  gates/      Architecture and repository validators
+  build/      Site and SkillHub release-copy builders
+  install/    Install verification: verify_install.py and the skills CLI smoke test
+tests/        Regression tests: skills/ (product scripts), repo/ (gates and build), install/ (installer), browser/ (site)
 .dsh/         Legacy dsh plugin compatibility code and configuration
-assets/       README / social images and landing-page fonts
 install.sh    Repository installer (copy or symlink)
 uninstall.sh  Corresponding uninstaller
-index.html    Landing-page source
 llms.txt      Machine-readable product summary
 skills.sh.json  skills.sh repo-page grouping (display only)
 ```
