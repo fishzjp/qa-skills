@@ -49,4 +49,8 @@ python3 scripts/verify_install.py ~/.agents/skills
 
 这是一份学习检查清单，不是维护者评测 GT 或固定得分标准。若产物不满足要求，保留输入、实际装载路径与失败片段，按 [支持指南](../../.github/SUPPORT.md) 反馈。
 
+## 5. 下一步
+
+同一个产品这次有代码：[5 分钟盲测](../first-bug-hunt/README.md)——让 Agent 在真实模块里找出埋好的缺陷，再对答案钥匙。
+
 练习产物 `.qa-practice/` 已在本仓库忽略；不要提交生成结果、账号或业务数据。

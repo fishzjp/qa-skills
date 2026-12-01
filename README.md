@@ -95,7 +95,7 @@ python3 scripts/verify_install.py ~/.agents/skills
 
 ### 3. 提供输入，开始测试
 
-第一次使用可先走 [会议室预约练习](./examples/first-task/README.md)：无需运行环境，包含完整输入、阶段请求和人工验收清单。
+第一次使用可先走 [会议室预约练习](./examples/first-task/README.md)：无需运行环境，包含完整输入、阶段请求和人工验收清单。想先看它在真实代码上能不能找出 Bug？做 [5 分钟盲测](./examples/first-bug-hunt/README.md)：同一个小模块里埋了若干缺陷，让 Agent 读需求、写用例、跑用例、报缺陷，再对答案钥匙。
 
 在被测项目中对 Agent 说：
 

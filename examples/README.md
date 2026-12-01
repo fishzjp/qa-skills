@@ -1,6 +1,6 @@
 # 示例：同一任务的 Skill On / Off 产出对照
 
-第一次使用？先做 [会议室预约入门练习](./first-task/README.md) / [English walkthrough](./first-task/README.en.md)。它与下面的历史评测示例分开，不属于私有任务池。
+第一次使用？先做 [会议室预约入门练习](./first-task/README.md) / [English walkthrough](./first-task/README.en.md)。它与下面的历史评测示例分开，不属于私有任务池。想看代码上的效果？做 [5 分钟盲测](./first-bug-hunt/README.md)：一个小模块里埋了缺陷，带可执行的答案钥匙。
 
 五组真实评测产出的对照——同一任务、同一模型、同一 harness，**唯一差异是是否注入 qa-skills**。
 所有文件保留完整真实产出。第 1 组沿用历史验证轮代表采样；第 2–5 组为双臂 n=3、各取**中位样本**，具体来源见文末溯源表。

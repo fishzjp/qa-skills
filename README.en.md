@@ -95,7 +95,7 @@ Run the verifier from the same tag/commit used for installation. It checks all e
 
 ### 3. Provide input and start testing
 
-Try the [room-booking walkthrough](./examples/first-task/README.en.md) first: no running service is needed, and it includes a brief, stage requests and a review checklist.
+Try the [room-booking walkthrough](./examples/first-task/README.en.md) first: no running service is needed, and it includes a brief, stage requests and a review checklist. To see whether it finds real bugs first, try the [5-minute blind test](./examples/first-bug-hunt/README.en.md): the same small module contains planted defects — let the agent read the brief, write and run cases, report defects, then check the answer key.
 
 In the project under test, tell your agent:
 

@@ -51,4 +51,8 @@ Expect a requirement model, strategy, markmap cases, Schema and review record, n
 
 This learning checklist is separate from private evaluation ground truth and scoring. If the workflow fails, retain the input, actual loaded paths and failing output, then follow [support guidance](../../.github/SUPPORT.md).
 
+## 5. Next step
+
+The same product, now with code: the [5-minute blind test](../first-bug-hunt/README.en.md) — let the agent find planted defects in a real module, then check the answer key.
+
 Generated `.qa-practice/` files are ignored in this repository. Do not commit outputs, accounts or business data.
