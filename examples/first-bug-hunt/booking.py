@@ -80,8 +80,8 @@ class BookingSystem:
         b["cancelled"] = True
 
     def bookings(self, room=None):
-        """返回未取消预约的浅拷贝，按（会议室, 开始时间）排序；`room` 为空时返回全部会议室。"""
+        """返回未取消预约的浅拷贝，按开始时间排序（同一时刻按会议室）；`room` 为空时返回全部会议室。"""
         active = [dict(b) for b in self._bookings.values() if not b["cancelled"]]
         if room is not None:
             active = [b for b in active if b["room"] == room]
-        return sorted(active, key=lambda b: (b["room"], b["start"]))
+        return sorted(active, key=lambda b: (b["start"], b["room"]))
