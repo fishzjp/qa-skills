@@ -384,6 +384,82 @@ class BenchmarkRunScoringTests(unittest.TestCase):
         self.assertEqual(r["gates_passed"], 0)
 
 
+class BenchmarkRunDevinRegressionTests(unittest.TestCase):
+    """benchmark_run 的三处漏判（Devin 评审 PR #14，2026-11-30 复现）。
+
+    - `--dir` 用「路径里不含 skills/ 子串」排除仓库自身文件：检出目录叫 qa-skills 时，绝对路径下
+      所有产物被静默排除，汇总 0 份、清洁率 0% 且 exit 0（审计当晚自己的 A/B 评分就撞上了）；
+    - 用例与同目录的测试策略明明放在一起，却没把 `--strategy` 传给双文件校验，未覆盖的 High 风险照样 clean；
+    - 内容回退里「专项移交包」四个字命中即判 handoff（该类型没有校验器）——归档 16 份含 type_scope
+      的策略只因正文提到移交就被跳过。
+    """
+
+    GOOD_SCHEMA = ("test_cases:\n  - id: TC-01-01\n    title: 正常创建\n    priority: P0\n    type: functional\n"
+                   "    steps:\n      - 填写必填项并提交\n    expected:\n      - 列表出现新优惠券\n")
+
+    def _run(self, *argv, cwd=None):
+        import json
+        import subprocess
+        r = subprocess.run([sys.executable, str(REPO / "skills/core/scripts/benchmark_run.py"), *argv],
+                           capture_output=True, text=True, cwd=cwd)
+        out = r.stdout
+        return r.returncode, (json.loads(out[out.index("{"):out.rindex("}") + 1]) if "{" in out else None), r.stderr
+
+    def test_absolute_and_relative_paths_score_identically(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "qa-skills"          # 目录名以 skills 结尾：此前触发子串过滤
+            out = root / "out"; out.mkdir(parents=True)
+            (out / "测试用例_markmap.md").write_text(GOOD_CASE_MD, encoding="utf-8")
+            (out / "测试用例.schema.yaml").write_text(self.GOOD_SCHEMA, encoding="utf-8")
+            rc_rel, rel, _ = self._run("--dir", "out", cwd=root)
+            rc_abs, abspath_, _ = self._run("--dir", str(out), cwd=root)
+        self.assertEqual((rc_rel, rc_abs), (0, 0))
+        self.assertEqual(rel["summary"]["files_scored"], 1)       # markmap 评分；单份 .schema.yaml 不单独评分
+        self.assertEqual(rel["summary"], abspath_["summary"])
+
+    def test_repo_skills_dir_is_still_excluded(self):
+        rc, data, _ = self._run("--dir", str(REPO / "skills"))   # 只有仓库自身的 skill 源文件
+        self.assertEqual(rc, 1)
+        self.assertIn("没有找到任何", _)
+
+    def test_empty_run_is_not_a_success(self):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            self.assertEqual(self._run("--dir", str(td))[0], 1)                 # 空目录
+            (td / "README.md").write_text("# notes\n", encoding="utf-8")
+            self.assertEqual(self._run("--dir", str(td))[0], 1)                 # 只有无法识别类型的文件
+
+    def test_sibling_strategy_is_passed_to_the_schema_gate(self):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            (td / "测试用例_markmap.md").write_text(GOOD_CASE_MD, encoding="utf-8")
+            (td / "测试用例.schema.yaml").write_text(self.GOOD_SCHEMA, encoding="utf-8")
+            r = br.score_file(td / "测试用例_markmap.md")
+            self.assertTrue(r["clean"], r)
+            self.assertEqual(r["strategy_context"], "absent")      # 同目录没有策略：如实区分，不假装核对过
+            (td / "测试策略.md").write_text(
+                "# 测试策略\n\n## Risk Map\n\n| 风险 | 等级 | 状态 |\n|---|---|---|\n| R1 越权 | High | 待验证 |\n",
+                encoding="utf-8")
+            r = br.score_file(td / "测试用例_markmap.md")
+        self.assertFalse(r["clean"], r)                              # R1 没有任何用例覆盖
+        self.assertEqual(r["strategy_context"], "checked")
+        self.assertTrue(any("R1" in e for e in r["gate_results"]["validate_schema.py"]["errors"]), r["gate_results"])
+
+    def test_handoff_mention_does_not_hide_a_strategy(self):
+        text = "# 测试策略\n\n```yaml\n" + TEN_AXES_FLOW + "```\n\n## 专项移交包\n\n性能压测移交运维。\n"
+        self.assertEqual(br.detect_type(text, "tsd-coupon__on__s0.md"), "strategy")
+        r = br.score_file(self._write("tsd-coupon__on__s0.md", text))
+        self.assertEqual((r["type"], r.get("skipped")), ("strategy", None))   # 进了策略闸门，而不是被跳过
+        self.assertEqual(br.detect_type("axis: performance\ngoal: 压测\n", "x__on__s0.md"), "handoff")
+
+    def _write(self, name, text):
+        self._td = tempfile.TemporaryDirectory()
+        self.addCleanup(self._td.cleanup)
+        p = Path(self._td.name) / name
+        p.write_text(text, encoding="utf-8")
+        return p
+
+
 class BenchmarkRunTypeRoutingContentTests(unittest.TestCase):
     """内容回退只认结构证据：引用了 TC 编号不等于用例文件。"""
 

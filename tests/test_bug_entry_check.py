@@ -84,5 +84,69 @@ class BugEntryCheckTests(unittest.TestCase):
             self.assertEqual(bec.main([str(bad)]), 1)
 
 
+class MultiRecordAndSeverityTests(unittest.TestCase):
+    """多条目逐条校验 + 定级严格性（Devin 评审 PR #14，2026-11-30 复现）。
+
+    触发场景：此前把全文字段汇总成一张表、字段值只取首次出现——第二条起的条目缺字段或
+    定级非法都能借第一条的字段蒙混过关；严重程度标签在但值为空、或写成 `S2/P0`，也都放行。
+    归档真实产物的合法定级只有 `S2` / `S2（体验问题）` 两种形态，规则据此收紧。
+    """
+
+    SECOND = "\n### BUG-2078: 优惠券面额上限未校验\n\n"
+
+    def _second(self, body):
+        return GOOD + self.SECOND + body
+
+    def test_second_defect_cannot_borrow_first_defect_fields(self):
+        errors, _ = bec.check(self._second("- **严重程度**: P0\n"))
+        self.assertTrue(any(e.startswith("E1") and "复现步骤" in e and "BUG-2078" in e for e in errors), errors)
+        self.assertTrue(any(e.startswith("E2") and "BUG-2078" in e for e in errors), errors)
+        self.assertFalse(any("BUG-2077" in e for e in errors), errors)   # 第一条仍然合规
+
+    def test_second_defect_in_prose_without_fields_is_error(self):
+        errors, _ = bec.check(GOOD + "\n### BUG-2078: 另一个缺陷\n\n此缺陷复现稳定，待修复。\n")
+        self.assertTrue(any(e.startswith("E1") and "BUG-2078" in e for e in errors), errors)
+
+    def test_second_defect_with_blank_severity_is_error(self):
+        errors, _ = bec.check(self._second("- **严重程度**:\n- **状态**: 新建\n"))
+        self.assertTrue(any("严重程度为空" in e and "BUG-2078" in e for e in errors), errors)
+
+    def test_two_complete_defects_pass(self):
+        body = GOOD.split("### BUG-2077 行号提示错位", 1)[1]
+        errors, _ = bec.check(GOOD + self.SECOND + body.replace("importer.py:38", "coupon.py:12"))
+        self.assertEqual(errors, [])
+
+    def test_title_only_level1_heading_is_not_a_record(self):
+        """`# BUG-2077 根因分析报告` 后紧跟 `### BUG-2077: …` 条目：一级标题不是一条缺字段的条目。"""
+        errors, _ = bec.check("# BUG-2077 根因分析报告\n\n" + GOOD.replace("# Bug 条目 — 2026-11-09\n\n", ""))
+        self.assertEqual(errors, [])
+
+    def test_free_form_report_without_fields_still_fails(self):
+        """归档里无 skill 一侧的自由报告（只有一级标题 + 散文）仍须报缺字段。"""
+        errors, _ = bec.check("# BUG-2077 根因分析报告\n\n## 1. 根因定位\n\n- **缺陷位置**：importer.py\n")
+        self.assertTrue(any(e.startswith("E1") for e in errors), errors)
+
+    def test_blank_severity_is_error(self):
+        errors, _ = bec.check(GOOD.replace("S2（体验问题：不阻断，仅提示偏移）", ""))
+        self.assertTrue(any("严重程度为空" in e for e in errors), errors)
+
+    def test_mixed_severity_classification_is_error(self):
+        for bad in ("S2/P0", "P1/S2", "S0/S1/S2"):
+            errors, _ = bec.check(GOOD.replace("S2（体验问题：不阻断，仅提示偏移）", bad))
+            self.assertTrue(any("定级不唯一" in e for e in errors), bad)
+
+    def test_unambiguous_severity_forms_pass(self):
+        for ok in ("S2（体验问题）", "S2", "S1（安全面上浮一级后的落点）", "高（S1）",
+                   "S2（体验问题；对应用例优先级 P1）"):
+            errors, _ = bec.check(GOOD.replace("S2（体验问题：不阻断，仅提示偏移）", ok))
+            self.assertEqual([e for e in errors if e.startswith("E2")], [], ok)
+
+    def test_p_series_in_explanatory_text_is_warning_not_error(self):
+        errors, warnings = bec.check(
+            GOOD.replace("S2（体验问题：不阻断，仅提示偏移）", "S2（体验问题；对应用例优先级 P1）"))
+        self.assertEqual([e for e in errors if e.startswith("E2")], [])
+        self.assertTrue(any(w.startswith("W5") for w in warnings), warnings)
+
+
 if __name__ == "__main__":
     unittest.main()

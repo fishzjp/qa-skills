@@ -10,13 +10,15 @@
     python3 bug_entry_check.py Bug条目_2026-11-09.md [--json]
 
 检查项（E = 错误，阻断定稿；W = 告警，需人工确认）：
-    E1  缺必填字段（8 基础 + 5 扩展，见 REPORT_FIELDS）
-    E2  严重程度未用 S0/S1/S2，或混入 P0/P1/P2（两套体系必须分离）
+    E1  缺必填字段（8 基础 + 5 扩展，见 REPORT_FIELDS）——按条目逐条判：文件里有多个 Bug 条目
+        （`### BUG-{序号}: …`）时各条自检，诊断句尾标注条目编号
+    E2  严重程度为空、未用 S0/S1/S2、或定级位不唯一（`S2/P0` 这类把用例优先级写进定级）
     E3  根因分析未标 status: Inference / Verified（推断当事实是本 skill 头号红线）
     W1  证据或根因分析里没有 E0–E4 证据等级
     W2  根因分析没有 `文件:行` 定位（只给现象不给分叉点）
     W3  修复建议写成完整补丁（≥3 行代码围栏 or 出现 def/class/函数体块）——越界替开发写代码
     W4  回归建议既无 TC 编号也无场景描述
+    W5  严重程度的解释性文字里出现 P 系字样（两套体系混写易被误读）
 
 退出码：0 = 无错误（告警不算失败）；1 = 有错误。
 """
@@ -73,6 +75,45 @@ def _field_text(text, name):
 
 
 def check(text):
+    """逐条校验。文件里有多个 Bug 条目时各条自检——此前把全文字段汇总成一张表、字段值只取
+    首次出现，第二条起的条目缺字段或定级非法都能借第一条的字段蒙混过关（Devin 评审 PR #14）。"""
+    all_errors, all_warnings = [], []
+    for rid, segment in split_records(text):
+        errors, warnings = _check_record(segment)
+        tag = f"（条目 BUG-{rid}）" if rid else ""
+        all_errors.extend(e + tag for e in errors)
+        all_warnings.extend(w + tag for w in warnings)
+    return all_errors, all_warnings
+
+
+# Bug 条目标题：report-template §3 的 `### BUG-{序号}: {简要描述}`；真实产物的层级与标点不统一
+# （`# BUG-2077 根因分析报告`、`### BUG-2077：…`），故只要求标题文本以 BUG-数字 开头
+BUG_HEAD_RE = re.compile(r"^#{1,6}\s*BUG[-‐‑]?\s*(\d+)\b")
+
+
+def split_records(text):
+    """按 Bug 条目标题把文件拆成 [(条目序号, 该条文本)]。
+
+    没有条目标题 → 整份文本算一条（单条目文件，或未按模板写的自由报告——由 E1 报缺字段）。
+    首个条目标题之前已有字段标签的内容算一条无编号条目；一级标题的纯前言段（自身没有任何
+    字段、其后另有条目）不是条目。
+    """
+    lines = text.split("\n")
+    heads = [(i, m.group(1)) for i, ln in enumerate(lines) if (m := BUG_HEAD_RE.match(ln))]
+    if not heads:
+        return [(None, text)]
+    records = []
+    preamble = "\n".join(lines[:heads[0][0]])
+    if FIELD_RE.search(preamble):
+        records.append((None, preamble))
+    bounds = [i for i, _ in heads] + [len(lines)]
+    records += [(rid, "\n".join(lines[start:end])) for (start, rid), end in zip(heads, bounds[1:])]
+    entries = [r for r in records
+               if not (r[1].lstrip().startswith("# ") and not FIELD_RE.search(r[1]))]
+    return entries or records
+
+
+def _check_record(text):
     errors, warnings = [], []
     present = set(FIELD_RE.findall(text))
     missing = [f for f in REPORT_FIELDS if f not in present]
@@ -80,12 +121,26 @@ def check(text):
         errors.append("E1 Bug 条目缺字段：" + "、".join(missing) +
                       f"（共 {len(REPORT_FIELDS)} 项：8 基础 + 5 扩展，见 core/report-template.md §3）")
 
-    sev = _field_text(text, "严重程度") or ""
-    if sev.strip():
-        if not S_LEVEL_RE.search(sev):
-            errors.append(f"E2 严重程度未用 S0/S1/S2：{sev.strip()[:50]}")
+    sev = (_field_text(text, "严重程度") or "").strip()
+    if "严重程度" not in present:
+        pass  # 连字段标签都没有：已由 E1 报缺字段，不重复报
+    elif not sev:
+        # 标签在、值为空：此前被 `if sev.strip()` 整体跳过而放行（Devin 评审 PR #14）
+        errors.append("E2 严重程度为空——须填 S0 / S1 / S2 之一（缺陷影响等级，定级规则见 bug-analysis 第 4 步）")
+    elif not S_LEVEL_RE.search(sev):
+        errors.append(f"E2 严重程度未用 S0/S1/S2：{sev[:50]}")
+    else:
+        # 定级位（括号 / 破折号之前的头部）必须恰好是一个 S 系值：`S2/P0` 这类把用例优先级写进
+        # 定级的混写是错误；定级位是文字时（如「高（S1）」）看整个值是否恰好一个 S 系、无 P 系
+        head = re.split(r"[（(—\n]", sev, 1)[0]
+        head_s, head_p = S_LEVEL_RE.findall(head), P_LEVEL_RE.findall(head)
+        unambiguous = ((len(head_s) == 1 and not head_p) if (head_s or head_p) else
+                       (len(S_LEVEL_RE.findall(sev)) == 1 and not P_LEVEL_RE.search(sev)))
+        if not unambiguous:
+            errors.append(f"E2 严重程度定级不唯一：{sev[:50]}——只能取 S0 / S1 / S2 之一；"
+                          "P 系是用例优先级，不得混入缺陷定级")
         elif P_LEVEL_RE.search(sev) and not re.search(r"P[0-2]\s*是.*用例优先级|口径消歧|不混用", sev):
-            warnings.append("E2 严重程度里同时出现 P 系字样——注意 S 系（缺陷）与 P 系（用例优先级）"
+            warnings.append("W5 严重程度里同时出现 P 系字样——注意 S 系（缺陷）与 P 系（用例优先级）"
                             "是两套体系，混写易被误读")
 
     root = _field_text(text, "根因分析")

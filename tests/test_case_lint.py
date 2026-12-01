@@ -534,5 +534,47 @@ class ProsePlaceholderBoundaryTests(unittest.TestCase):
                          "导读散文中的技术格式引用不应被判占位符")
 
 
+class OfficialTemplateSelfGateTests(unittest.TestCase):
+    """core 文档里的官方模板填上真实内容后，必须过得了它自己配套的闸门。
+
+    触发场景（Devin 评审 PR #14，2026-11-30 模型实测复现）：case-format.md §10 的写时自审模板
+    输出裸标题「## 审查记录」，而 E9 归属核验恰恰拦截裸标题——照官方模板写的产物被自己的闸门
+    拦在定稿前。模板与闸门分处两份文件、各改各的就会再次出现这种互相矛盾，故让测试直接读模板。
+    """
+
+    CASES = ("# 优惠券 测试用例\n\n**功能简介**：创建优惠券。**角色**：运营 → 创建。\n\n"
+             "**环境与账号**：后台 → 券工场；运营账号 ops001。\n\n**术语表**：券 = 优惠券。\n\n"
+             "**图例**：P0=冒烟 / P1=常规 / P2=边界。\n\n## 1. 创建\n\n"
+             "- **TC-01-01 正常创建** [P0]\n  - 操作步骤: 1. 填写必填项 2. 点击提交\n  - 预期结果: 列表出现新优惠券\n"
+             "- **TC-01-02 名称超长拦截** [P1]\n  - 操作步骤: 1. 名称填 21 个字 2. 点击提交\n  - 预期结果: 名称下方出现红字错误提示，无法提交\n")
+
+    def _self_review_block(self):
+        tpl = (REPO / "skills" / "core" / "case-format.md").read_text(encoding="utf-8")
+        i = tpl.index("```markdown\n## 审查记录")
+        return tpl[i + len("```markdown\n"):tpl.index("```", i + 12)]
+
+    def _filled(self, block, before=(2, 1), after=(2, 1), added=0, adjusted=0, dist="1/1/0"):
+        out, n_case, n_mod = block, 0, 0
+        out = out.replace("审查前：XX 条用例，XX 个模块", f"审查前：{before[0]} 条用例，{before[1]} 个模块")
+        out = out.replace("审查后：XX 条用例，XX 个模块", f"审查后：{after[0]} 条用例，{after[1]} 个模块")
+        out = out.replace("新增：XX 条", f"新增：{added} 条").replace("调整：XX 条", f"调整：{adjusted} 条")
+        return out.replace("XX/XX/XX", dist)
+
+    def test_self_review_template_with_true_numbers_passes(self):
+        findings = case_lint.lint(self.CASES + "\n" + self._filled(self._self_review_block()))[1]
+        self.assertEqual([f"{f.code} {f.message}" for f in findings if f.severity == "error"], [])
+
+    def test_self_review_template_is_signed(self):
+        heading = self._self_review_block().splitlines()[0]
+        self.assertTrue(case_lint.REVIEW_SELF_RE.search(heading) and not case_lint.is_independent_review_heading(heading),
+                        f"写时自审模板标题须带「（test-case-writing 写时自审）」落款：{heading!r}")
+
+    def test_review_skill_template_is_independent_review(self):
+        """test-case-review SKILL.md 的审查记录模板必须被机器口径认成独立审查（qa 阶段 4 判据）。"""
+        text = (REPO / "skills" / "test-case-review" / "SKILL.md").read_text(encoding="utf-8")
+        heading = next(ln for ln in text.splitlines() if ln.startswith("## 审查记录"))
+        self.assertTrue(case_lint.is_independent_review_heading(heading), heading)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -7,13 +7,17 @@
 clean 口径：已运行的校验器全部退出码 0 且无错误。校验器退出码非 0 而输出里解析不出
 错误行，按一条失败计；无法执行的校验（如用例文件没有配套 schema 时的双文件校验）记入
 gates_skipped，不计入 clean。类型识别：文件名约定优先；内容回退只认结构证据（cases =
-用例条目行或「…测试用例」标题，README / report 等说明汇总类文件名不走内容回退）。
+用例条目行或「…测试用例」标题，README / report 等说明汇总类文件名不走内容回退；
+handoff = yaml 顶层 `axis:` 键，正文提到「专项移交包」不算）。用例与配套 schema 同目录
+另有 `测试策略*.md` 时传入 `--strategy` 核对高风险覆盖，结果以 strategy_context 区分
+「已核对」与「同目录无策略」。--dir 只排除本仓库自己的 skills/ 源目录（按规范化路径比较，
+相对 / 绝对路径结果一致）；一份产物都没评上分时退出码 1，不把空结果报成成功。
 
 用法：
     # 对单份产物评分（类型自动识别）
     python3 benchmark_run.py --file 测试策略.md
 
-    # 对目录中的全部产物评分（自动识别类型）
+    # 对目录中的全部产物评分（自动识别类型；相对、绝对路径均可）
     python3 benchmark_run.py --dir eval/results/runs/20260919_*/outputs/
 
     # 对比两个版本的评分
@@ -22,6 +26,7 @@ gates_skipped，不计入 clean。类型识别：文件名约定优先；内容�
     python3 benchmark_run.py --compare results/master.json results/experiment.json
 
 输出：JSON 格式的多维评分结果（stdout）或对比表（--compare）。
+退出码：0 = 完成；1 = 参数错误 / 文件不存在 / 没有一份产物完成评分。
 """
 import argparse
 import json
@@ -66,7 +71,9 @@ CASES_HEADING_RE = re.compile(r"^#{1,2}\s[^\n]{0,40}测试用例", re.M)
 NON_ARTIFACT_NAME_RE = re.compile(r"^(readme|report|changelog|contributing|agents)\b", re.I)
 
 TYPE_PATTERNS = [
-    ("handoff",    r"^axis:\s|专项移交包",                              re.M),
+    # 移交包只认结构证据（yaml 顶层 `axis:`）：此前「专项移交包」四个字命中即判 handoff，
+    # 而该类型没有校验器——归档 16 份含 type_scope 的策略只因正文提到移交就被跳过、从未过策略闸门
+    ("handoff",    r"^axis:\s",                                       re.M),
     ("plan",       r"^#{1,3}\s*.{0,16}流水线执行方案",                     re.M),
     ("reliability", r"^#\s*可靠性报告|重试策略裁决",                        re.M),
     ("report",     r"exit_code_hint|^#{1,6}\s*[^\n]{0,20}机读摘要",         re.M),
@@ -103,6 +110,17 @@ def _sibling_schema(p):
     """markmap 配套的 Schema 文件（命名约定 `测试用例_markmap.md` ↔ `测试用例.schema.yaml`）；没有则 None。"""
     candidates = [p.with_name(re.sub(r"_markmap", "", p.stem) + ".schema.yaml"), p.with_suffix(".schema.yaml")]
     return next((c for c in candidates if c.is_file()), None)
+
+
+def _sibling_strategy(p):
+    """同目录的上游测试策略（命名约定 `测试策略.md`；多份时取同名的，否则取排序首个）；没有则 None。
+
+    用例的工作流要求每条 High / Critical 风险都有用例覆盖，靠 `--strategy` 开启这项核对；
+    同目录明明有策略却不传，未覆盖的高风险用例照样判 clean。
+    """
+    candidates = sorted(p.parent.glob("测试策略*.md"))
+    exact = [c for c in candidates if c.name == "测试策略.md"]
+    return (exact or candidates or [None])[0]
 
 
 # ---- 校验器注册表 ----
@@ -209,6 +227,7 @@ def score_file(file_path):
     gates_run = 0
     gates_passed = 0
     gates_skipped = 0
+    strategy_context = None   # cases 专用："checked" = 同目录策略已传入 --strategy；"absent" = 同目录没有策略
 
     for script, func, mode in gates:
         extra = ()
@@ -222,6 +241,10 @@ def score_file(file_path):
                 gates_skipped += 1
                 continue
             extra = (schema,)
+            strategy = _sibling_strategy(p)
+            if strategy is not None:
+                extra += ("--strategy", strategy)
+            strategy_context = "checked" if strategy is not None else "absent"
         r = run_gate(script, func, mode, p, extra)
         if r is None:
             continue
@@ -241,6 +264,7 @@ def score_file(file_path):
         "gates_run": gates_run,
         "gates_passed": gates_passed,
         "gates_skipped": gates_skipped,
+        "strategy_context": strategy_context,
         "gate_pass_rate": round(gates_passed / gates_run, 3) if gates_run else 0,
         "total_errors": total_errors,
         "total_warnings": total_warnings,
@@ -280,12 +304,20 @@ def main(argv=None):
         files = [args.file]
     elif args.dir:
         d = Path(args.dir)
+        # 只排除本仓库自己的 skills/ 源目录（按规范化路径比较）。此前用「路径里不含 skills/ 子串」判断：
+        # 检出目录名以 skills 结尾（qa-skills）时，绝对路径下每一份产物都被排除，
+        # 汇总 0 份、清洁率 0% 且退出码 0（Devin 评审 PR #14；2026-11-30 审计时自己撞上）
+        skills_root = SCRIPTS.parents[1].resolve()
         files = sorted(set(
             str(f) for f in list(d.rglob("*.md")) + list(d.rglob("*.yaml"))
-            if "skills/" not in str(f) and "__pycache__" not in str(f)
+            if not f.resolve().is_relative_to(skills_root) and "__pycache__" not in f.parts
         ))
     else:
         print("错误: 需要 --file 或 --dir", file=sys.stderr)
+        return 1
+
+    if args.dir and not files:
+        print(f"错误: {d} 下没有找到任何 .md / .yaml 文件", file=sys.stderr)
         return 1
 
     results = [score_file(f) for f in files]
@@ -293,6 +325,14 @@ def main(argv=None):
         print(f"错误: {results[0]['error']}", file=sys.stderr)
         return 1
     scored = [r for r in results if "error" not in r and not r.get("skipped")]
+    if not scored:
+        # 空结果不是通过：一份都没评上分时不得以「清洁率 0%」exit 0 收场
+        unreadable = sum(1 for r in results if "error" in r)
+        unknown = sum(1 for r in results if r.get("skipped") and r.get("type") == "unknown")
+        no_gate = len(results) - unreadable - unknown
+        print(f"错误: 扫到 {len(results)} 份文件，没有一份完成评分（类型无法识别 {unknown} 份 / "
+              f"该类型没有校验器 {no_gate} 份 / 读取失败 {unreadable} 份）——空结果不算通过", file=sys.stderr)
+        return 1
     clean = sum(1 for r in scored if r.get("clean"))
     total_err = sum(r.get("total_errors", 0) for r in scored)
     total_warn = sum(r.get("total_warnings", 0) for r in scored)
