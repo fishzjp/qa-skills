@@ -37,6 +37,11 @@ class BlindFixtureTests(unittest.TestCase):
         self.assertEqual(claimed, tests)
         self.assertEqual(len(claimed), 7)
 
+    # 夹具文件用到的标准库模块（显式列举而不用 sys.stdlib_module_names——那是 3.10+ 才有的，
+    # CI 的 3.9 矩阵会直接 AttributeError）
+    STDLIB_OK = {"__future__", "ast", "datetime", "importlib", "io", "os", "pathlib", "re", "subprocess", "sys",
+                 "threading", "unittest", "timezone", "timedelta"}
+
     def test_fixture_is_stdlib_only_and_py39_compatible(self):
         ast = __import__("ast")
         for name in ("booking.py", "answer_key/booking_reference.py", "answer_key/test_truth.py", "answer_key/check.py"):
@@ -44,8 +49,8 @@ class BlindFixtureTests(unittest.TestCase):
             tree = ast.parse(src, feature_version=(3, 9))
             imported = {a.names[0].name.split(".")[0] for a in ast.walk(tree) if isinstance(a, ast.Import)}
             imported |= {a.module.split(".")[0] for a in ast.walk(tree) if isinstance(a, ast.ImportFrom) and a.module}
-            third_party = imported - set(sys.stdlib_module_names)
-            self.assertFalse(third_party, f"{name} 依赖第三方库 {third_party}——夹具承诺纯标准库")
+            third_party = imported - self.STDLIB_OK
+            self.assertFalse(third_party, f"{name} 依赖非标准库模块 {third_party}——夹具承诺纯标准库")
 
 
 if __name__ == "__main__":
