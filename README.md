@@ -279,14 +279,13 @@ Bug 条目 / 回归清单 → 测试报告
 ```text
 skills/       产品：各 skill 的 SKILL.md、references/、templates/、scripts/
   core/       共享知识库，文件索引见 core/SKILL.md
-examples/     真实 On/Off 产出与判读指南
-  comparisons/  五组对照样例；first-task/、first-bug-hunt/ 为上手练习
+examples/     真实 On/Off 产出与判读指南（对照样例在 comparisons/）
 website/      官网落地页源文件 index.html 与图片、字体（assets/）
 scripts/      仓库工具，check.sh 为统一门禁入口
   gates/      架构与仓库校验器
   build/      官网与 SkillHub 发布副本的构建脚本
   install/    安装验证：verify_install.py 与 skills CLI 冒烟
-tests/        回归测试：skills/（产品脚本）、repo/（守门与构建）、install/（安装器）、browser/（官网）
+tests/        回归测试：skill_scripts/（产品脚本）、repo/（守门与构建）、install/（安装器）、browser/（官网）
 .dsh/         历史 dsh 插件兼容代码与配置
 install.sh    仓库安装器（拷贝或软链）
 uninstall.sh  对应卸载器

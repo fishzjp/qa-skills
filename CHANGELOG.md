@@ -3,13 +3,14 @@
 本项目所有显著变更都记录在此，格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [未发布]
+## [Unreleased]
 
 ### 仓库目录按职责归位（2026-12-01）
 
-- **改动**：官网源码从根目录移入 `website/`（`index.html` 与 `assets/`）；五组 On/Off 对照样例移入 `examples/comparisons/`（`first-task/`、`first-bug-hunt/` 两个上手练习位置不变）；`scripts/` 分为 `gates/`（校验器）、`build/`（官网与 SkillHub 构建）、`install/`（安装验证），`scripts/check.sh` 仍是统一门禁入口；`tests/` 按守护对象分为 `skills/`、`repo/`、`install/`，`browser/` 不变。
+- **改动**：官网源码从根目录移入 `website/`（`index.html` 与 `assets/`）；五组 On/Off 对照样例移入 `examples/comparisons/`（`first-task/`、`first-bug-hunt/` 两个上手练习位置不变）；`scripts/` 分为 `gates/`（校验器）、`build/`（官网与 SkillHub 构建）、`install/`（安装验证），`scripts/check.sh` 仍是统一门禁入口；`tests/` 按守护对象分为 `skill_scripts/`、`repo/`、`install/`，`browser/` 不变。
 - **对使用者**：安装命令、`skills/` 产品内容与两条检查入口（`bash scripts/check.sh`、`python3 -m pytest tests/ -q`）不变。按旧路径直接引用的链接需更新：`scripts/verify_install.py` → `scripts/install/verify_install.py`，`scripts/build_skillhub.py` → `scripts/build/build_skillhub.py`，`examples/<名称>_with-skills.md` → `examples/comparisons/<名称>_with-skills.md`。
-- **校验器修正**：落地页资产门（`validate_repo.py`）改为相对页面所在目录解析资源引用，并补正反例回归测试。此前页面位于仓库根，按仓库根解析恰好正确；页面移位后该写法会把存在的资源报成缺失，或把只剩旧位置的资源放行。
+- **校验器修正**：落地页资产门（`validate_repo.py`）改为相对页面所在目录解析资源引用，并拒绝越出站点目录的 `../` 引用；落地页各门的报错标签统一为仓内路径。补正反例回归测试。此前页面位于仓库根，按仓库根解析恰好正确；页面移位后该写法会把存在的资源报成缺失，或把只剩旧位置的资源放行。
+- **测试口径**：`bash -n` 并入 pytest——安装器带 EXIT trap，尾部语法错误时进程仍以 0 退出，退出码断言拦不住；新增 `ShellSyntaxTests` 钉住四个 shell 脚本的语法。
 
 ## [0.10.2] - 2026-12-01
 

@@ -46,7 +46,7 @@ The README reports historical injected On/Off experiments, not a new evaluation 
 
 - [README (Chinese)](https://github.com/fishzjp/qa-skills/blob/main/README.md): setup, skill selection, compatibility and historical metrics with limitations.
 - [README (English)](https://github.com/fishzjp/qa-skills/blob/main/README.en.md): equivalent English guide; linked skill bodies remain Chinese.
-- [Output comparisons](https://github.com/fishzjp/qa-skills/tree/main/examples): five real On/Off pairs with selection and interpretation notes.
+- [Output comparisons](https://github.com/fishzjp/qa-skills/tree/main/examples/comparisons): five real On/Off pairs; [selection and interpretation notes](https://github.com/fishzjp/qa-skills/blob/main/examples/README.md).
 - [Shared core index](https://github.com/fishzjp/qa-skills/blob/main/skills/core/SKILL.md): shared standards, methods, templates and helper scripts.
 - [Releases](https://github.com/fishzjp/qa-skills/releases): milestone gain-matrix snapshots.
 - [Changelog](https://github.com/fishzjp/qa-skills/blob/main/CHANGELOG.md): version history and corrections.

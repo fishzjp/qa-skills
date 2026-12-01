@@ -280,14 +280,13 @@ Pre-registered gates: 4/7 under the same-family judge, 5/8 under the heterogeneo
 ```text
 skills/       Product: each skill's SKILL.md, references/, templates/, scripts/
   core/       Shared knowledge base; file index in core/SKILL.md
-examples/     Real On/Off outputs and interpretation guide
-  comparisons/  The five comparison pairs; first-task/ and first-bug-hunt/ are hands-on walkthroughs
+examples/     Real On/Off outputs and interpretation guide (pairs under comparisons/)
 website/      Landing-page source (index.html) with images and fonts (assets/)
 scripts/      Repository tooling; check.sh is the single gate entry point
   gates/      Architecture and repository validators
   build/      Site and SkillHub release-copy builders
   install/    Install verification: verify_install.py and the skills CLI smoke test
-tests/        Regression tests: skills/ (product scripts), repo/ (gates and build), install/ (installer), browser/ (site)
+tests/        Regression tests: skill_scripts/ (product scripts), repo/ (gates and build), install/ (installer), browser/ (site)
 .dsh/         Legacy dsh plugin compatibility code and configuration
 install.sh    Repository installer (copy or symlink)
 uninstall.sh  Corresponding uninstaller

@@ -298,6 +298,15 @@ class HtmlAssetCheckTests(unittest.TestCase):
         self.assertEqual(n, 1)
         self.assertTrue(any("a.jpg" in e for e in errors), errors)
 
+    def test_site_root_absolute_resolves_and_parent_escape_is_flagged(self):
+        """/ 开头的站点根绝对路径按站点根解析（部署语义）；../ 逃逸引用即使目标在仓库里真实存在
+        也必须报——部署后站点根之上没有任何东西，按仓库根解析会让它碰巧命中仓库文件而放行。"""
+        self.assertEqual(self._check('<img src="/assets/a.jpg">', {"website/assets/a.jpg": ""}), (1, []))
+        html = '<a href="../llms.txt"><img src="assets/../../README.md">'
+        n, errors = self._check(html, {"llms.txt": "", "README.md": ""})
+        self.assertEqual(n, 2)
+        self.assertEqual(len(errors), 2, errors)
+
     def test_generated_language_route_requires_builder(self):
         html = '<a href="en/">English</a>'
         self.assertEqual(len(self._check(html, {})[1]), 1)
@@ -468,7 +477,7 @@ class SkillInventoryTests(unittest.TestCase):
         errs = self._errors((page, lambda t: t.replace("<span>beta</span>", "")))
         self.assertTrue(any("跑马灯缺少 skill ['beta']" in e for e in errs), errs)
         errs = self._errors((page, lambda t: t.replace("2 testing skills", "12 testing skills")))
-        self.assertTrue(any("index.html" in e and "写的是 12" in e for e in errs), errs)
+        self.assertTrue(any("website/index.html" in e and "写的是 12" in e for e in errs), errs)
 
     def test_issue_dropdown_missing_skill_flagged(self):
         rel = ".github/ISSUE_TEMPLATE/bug_report.yml"

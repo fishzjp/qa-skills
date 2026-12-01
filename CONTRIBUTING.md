@@ -36,7 +36,7 @@ python3 -m pip install -r requirements-dev.txt
 bash scripts/check.sh
 ```
 
-可通过 `QA_PYTHON=/path/to/python bash scripts/check.sh` 选择解释器。统一入口包含两个校验器、公开 unittest、安装器语法/冒烟与插件语法。测试按守护对象分组：`tests/skills/`（产品脚本）、`tests/repo/`（守门校验器与构建）、`tests/install/`（安装链路）；新增测试文件放进对应目录，并保留该目录的 `__init__.py`，否则 `unittest discover` 不收集。实际浏览器检查另跑（Python 3.10+，CI 使用 3.12）：
+可通过 `QA_PYTHON=/path/to/python bash scripts/check.sh` 选择解释器。统一入口包含两个校验器、公开 unittest、安装器语法/冒烟与插件语法。测试按守护对象分组：`tests/skill_scripts/`（产品脚本）、`tests/repo/`（守门校验器与构建）、`tests/install/`（安装链路）；新增测试文件放进对应目录，并保留该目录的 `__init__.py`，否则 `unittest discover` 不收集；子目录名不要与产品目录同名（如 `skills`）——测试进程里 `tests/` 在 `sys.path` 上，同名测试包会遮蔽 `import skills`。实际浏览器检查另跑（Python 3.10+，CI 使用 3.12）：
 
 ```bash
 python3 -m pip install -r tests/browser/requirements.txt
@@ -59,8 +59,8 @@ python3 tests/browser/smoke.py
 5. **description ≤ 300 字符**：description 常驻宿主每个会话的上下文，只装正触发话术 + 一句产出 + 反触发指向；机制细节写进 SKILL.md 正文（When to Use 等）
 6. **风险等级（Critical / High / Medium / Low）与用例优先级（P0 / P1 / P2）是两套体系**，不得混用命名；Bug 严重程度用 **S0/S1/S2**（缺陷影响等级，口径说明见 `skills/core/report-template.md` §3），与用例优先级的 P 系词汇分离
 7. **产出落盘**：skill 的阶段产物必须落盘为文件（落盘清单见各 SKILL.md 的「落盘产物」行与 `skills/qa/SKILL.md` 的流水线表），Skill 间只通过文件衔接
-8. **跟踪面白名单，与 skills 无关的内容禁止入库**：临时文件、测试数据、实验报告、开发报告、开发计划等一律不得提交（此类内容属维护者本地评测链路，`.gitignore` 已隔离 `eval/`、`tests/test_harness.py`、`docs/` 等；营销定位与分发物料文档同归 `docs/` 本地维护）；仓库跟踪面为白名单制——git 跟踪的每个文件必须落在白名单内（根目录既有文件，含 `CONTRIBUTING.en.md`、`requirements-dev.txt`、`.editorconfig`、`.gitattributes` 与 `llms.txt`——站点根机器可读摘要、随 `pages.yml` 与落地页一同部署——以及 `skills.sh.json`——skills.sh 仓库页的分组展示配置（仅影响该站展示）+ `skills/`、`scripts/`、`.github/`、`.dsh/`、`website/`、`examples/`、`tests/` 前缀；`tests/` 仅放随产品脚本与守门脚本的回归测试及安装器冒烟，如 `tests/skills/test_product_scripts.py`、`tests/repo/test_repo_gates.py`、`tests/skills/test_memory_validator.py`、`tests/install/install_smoke.sh`），由 `scripts/gates/validate_skills.py` 红线 10 机器强制；`docs/` 整目录本地维护（规划文档与设计稿不入库）；新增合法产品路径须同步扩展脚本中的白名单常量并更新本条
-9. **知识库 schema 与门禁同源**：`qa-memory` 的条目 schema（字段 / 枚举 / 预算 / 解析规则）定义改动必须同步 `skills/qa-memory/scripts/memory_validate.py` 与 `tests/skills/test_memory_validator.py`（规则权威文档为 `skills/qa-memory/references/entry-schemas.md`），禁止只改文档不改门禁
+8. **跟踪面白名单，与 skills 无关的内容禁止入库**：临时文件、测试数据、实验报告、开发报告、开发计划等一律不得提交（此类内容属维护者本地评测链路，`.gitignore` 已隔离 `eval/`、`tests/test_harness.py`、`docs/` 等；营销定位与分发物料文档同归 `docs/` 本地维护）；仓库跟踪面为白名单制——git 跟踪的每个文件必须落在白名单内（根目录既有文件，含 `CONTRIBUTING.en.md`、`requirements-dev.txt`、`.editorconfig`、`.gitattributes` 与 `llms.txt`——站点根机器可读摘要、随 `pages.yml` 与落地页一同部署——以及 `skills.sh.json`——skills.sh 仓库页的分组展示配置（仅影响该站展示）+ `skills/`、`scripts/`、`.github/`、`.dsh/`、`website/`、`examples/`、`tests/` 前缀；`tests/` 仅放随产品脚本与守门脚本的回归测试及安装器冒烟，如 `tests/skill_scripts/test_product_scripts.py`、`tests/repo/test_repo_gates.py`、`tests/skill_scripts/test_memory_validator.py`、`tests/install/install_smoke.sh`），由 `scripts/gates/validate_skills.py` 红线 10 机器强制；`docs/` 整目录本地维护（规划文档与设计稿不入库）；新增合法产品路径须同步扩展脚本中的白名单常量并更新本条
+9. **知识库 schema 与门禁同源**：`qa-memory` 的条目 schema（字段 / 枚举 / 预算 / 解析规则）定义改动必须同步 `skills/qa-memory/scripts/memory_validate.py` 与 `tests/skill_scripts/test_memory_validator.py`（规则权威文档为 `skills/qa-memory/references/entry-schemas.md`），禁止只改文档不改门禁
 10. **skills/ 下每个一级子目录必须含 SKILL.md**：skill 目录的最低合法形态（core 同样满足）；临时杂物不得放 skills/ 下——无 SKILL.md 的新目录会逃过全部 per-skill 红线，由 `scripts/gates/validate_skills.py`（校验器 docstring 内编号 11）机器强制。注：本清单编号与校验器 docstring 的红线编号不一一对应（校验器额外含引用 / JSON / eval 等机器面条目），对外以本清单为准
 
 ## 提交前自检

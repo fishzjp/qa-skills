@@ -6,7 +6,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ['website/index.html', 'website/assets/**', 'llms.txt', 'requirements-dev.txt', 'scripts/gates/validate_repo.py', 'scripts/build/build_site.py', '.github/workflows/pages.yml']
+    paths: ['website/index.html', 'website/assets/og.jpg', 'website/assets/fonts/**', 'llms.txt', 'package.json', 'requirements-dev.txt', 'scripts/gates/validate_repo.py', 'scripts/gates/_gate_common.py', 'scripts/build/build_site.py', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:

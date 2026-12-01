@@ -30,6 +30,7 @@ validate_skills 守 skills/ 内容架构；本脚本守"仓库机体"——以�
 退出码：0 通过 / 1 有违规
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -145,8 +146,10 @@ def check_html_assets(root, errors):
     引用断了就是线上破图）。"""
     page = root / SITE_PAGE
     if not page.exists():
-        print("(i) 未检出 index.html——跳过落地页资产校验")
+        print(f"(i) 未检出 {SITE_PAGE}——跳过落地页资产校验")
         return 0
+    # 站点根 = 页面所在目录（部署后即 _site/）：相对路径与 / 开头的站点根绝对路径都落在这里
+    site_root = Path(os.path.normpath(page.parent))
     n = 0
     for line_no, raw, path in extract_local_refs(page.read_text(encoding="utf-8-sig")):
         n += 1
@@ -154,9 +157,11 @@ def check_html_assets(root, errors):
         if path == "en/" and (root / SITE_BUILDER).is_file():
             continue
         # 相对页面所在目录解析，与部署布局同构（_site/index.html 与 _site/assets/ 同级）；
-        # 页面不在仓库根时按仓库根解析会误报 / 误放行（2026-12-01 目录重构实测）
-        if not (page.parent / path.lstrip("/")).exists():
-            errors.append(f"index.html:{line_no}: 引用的资源不存在 ({raw})")
+        # 页面不在仓库根时按仓库根解析会误报 / 误放行（2026-12-01 目录重构实测）。
+        # 站点根之上不存在任何东西：../ 逃逸引用上线必破，即便目标在仓库里碰巧存在
+        target = Path(os.path.normpath(site_root / path.lstrip("/")))
+        if not target.is_relative_to(site_root) or not target.exists():
+            errors.append(f"{SITE_PAGE}:{line_no}: 引用的资源不存在或越出站点目录 ({raw})")
     return n
 
 
@@ -189,19 +194,19 @@ def check_bilingual_pairs(root, errors):
     scan = PairScan()
     scan.feed(page.read_text(encoding="utf-8-sig"))
     for line in scan.ambiguous:
-        errors.append(f"index.html:{line}: 同一元素同时挂 zh-only 与 en-only（显隐语义自相矛盾）")
+        errors.append(f"{SITE_PAGE}:{line}: 同一元素同时挂 zh-only 与 en-only（显隐语义自相矛盾）")
     zh = [x for x in scan.seq if x[0] == "zh-only"]
     en = [x for x in scan.seq if x[0] == "en-only"]
     if len(zh) != len(en):
-        errors.append(f"index.html: 静态双语对不完整（zh-only {len(zh)} 个 / en-only {len(en)} 个）——"
+        errors.append(f"{SITE_PAGE}: 静态双语对不完整（zh-only {len(zh)} 个 / en-only {len(en)} 个）——"
                       "缺一半时切换语言会残留另一语言内容")
         return len(scan.seq)
     if not zh:
-        errors.append("index.html: 未检出 zh-only/en-only 静态双语对（落地页双语结构缺失或被重构）")
+        errors.append(f"{SITE_PAGE}: 未检出 zh-only/en-only 静态双语对（落地页双语结构缺失或被重构）")
         return 0
     for (k1, l1), (k2, l2) in zip(scan.seq, scan.seq[1:]):
         if k1 == k2:
-            errors.append(f"index.html:{l2}: 双语对相邻性破坏——连续两个 {k2}（前一个在第 {l1} 行）")
+            errors.append(f"{SITE_PAGE}:{l2}: 双语对相邻性破坏——连续两个 {k2}（前一个在第 {l1} 行）")
             break
     return len(scan.seq)
 
@@ -229,11 +234,11 @@ def check_jsonld_version(root, errors):
         errors.append(f"package.json: 无法读取版本号（{e}）")
         return True
     if not found:
-        errors.append("index.html: 缺 JSON-LD softwareVersion 字段（GEO 层机器可读版本事实）")
+        errors.append(f"{SITE_PAGE}: 缺 JSON-LD softwareVersion 字段（GEO 层机器可读版本事实）")
     elif len(found) > 1 and len(set(found)) > 1:
-        errors.append(f"index.html: 多个 JSON-LD 块的 softwareVersion 不一致（{sorted(set(found))}）")
+        errors.append(f"{SITE_PAGE}: 多个 JSON-LD 块的 softwareVersion 不一致（{sorted(set(found))}）")
     elif found[0] != pkg_version:
-        errors.append(f"index.html: JSON-LD softwareVersion '{found[0]}' 与 package.json '{pkg_version}'"
+        errors.append(f"{SITE_PAGE}: JSON-LD softwareVersion '{found[0]}' 与 package.json '{pkg_version}'"
                       " 不一致（定版时随版本号同步）")
     return True
 
@@ -339,16 +344,16 @@ def check_skill_inventory(root, names, errors):
     # 5) 落地页：技能目录链接 + 跑马灯 + 计数陈述
     text = read(SITE_PAGE)
     if text is not None:
-        _flag_names(errors, "index.html", set(re.findall(r"tree/main/skills/([a-z0-9-]+)", text)),
+        _flag_names(errors, SITE_PAGE, set(re.findall(r"tree/main/skills/([a-z0-9-]+)", text)),
                     expected, "技能目录")
         start, end = text.find('<div class="ticker"'), text.find('<main id="main"')
         if 0 <= start < end:
-            _flag_names(errors, "index.html", set(re.findall(r"<span>([a-z0-9-]+)</span>", text[start:end])),
+            _flag_names(errors, SITE_PAGE, set(re.findall(r"<span>([a-z0-9-]+)</span>", text[start:end])),
                         expected, "跑马灯")
-        _flag_count(errors, "index.html", text, r"(\d+) 个测试技能", n)
-        _flag_count(errors, "index.html", text, r"(\d+) testing skills", n)
-        _flag_count(errors, "index.html", text, r"查看全部 (\d+) 个技能", n)
-        _flag_count(errors, "index.html", text, r"Browse all (\d+) skills", n)
+        _flag_count(errors, SITE_PAGE, text, r"(\d+) 个测试技能", n)
+        _flag_count(errors, SITE_PAGE, text, r"(\d+) testing skills", n)
+        _flag_count(errors, SITE_PAGE, text, r"查看全部 (\d+) 个技能", n)
+        _flag_count(errors, SITE_PAGE, text, r"Browse all (\d+) skills", n)
         checks += 1
 
     # 6) issue 模板：问题区域下拉须覆盖全部 skill（YAML 语法错误由 YAML 门报）

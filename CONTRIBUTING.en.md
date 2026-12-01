@@ -21,7 +21,7 @@ python3 -m pip install -r requirements-dev.txt
 bash scripts/check.sh
 ```
 
-Set `QA_PYTHON` to select another interpreter. Tests are grouped by what they protect: `tests/skills/` (product scripts), `tests/repo/` (validators and build) and `tests/install/` (installer). Add new test files to the matching directory and keep its `__init__.py`; `unittest discover` does not collect from directories that are not packages. Browser checks are separate:
+Set `QA_PYTHON` to select another interpreter. Tests are grouped by what they protect: `tests/skill_scripts/` (product scripts), `tests/repo/` (validators and build) and `tests/install/` (installer). Add new test files to the matching directory and keep its `__init__.py`; `unittest discover` does not collect from directories that are not packages. Do not name a test subdirectory after a product directory such as `skills`: `tests/` is on `sys.path` in the test process, so a same-named test package shadows `import skills`. Browser checks are separate:
 
 ```bash
 python3 -m pip install -r tests/browser/requirements.txt
