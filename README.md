@@ -111,10 +111,10 @@ python3 scripts/verify_install.py ~/.agents/skills
 完整流程会在需求澄清、执行策略、Bug 定性与预算裁决处等待你确认。只需要一步时，直接使用下面对应的请求。
 
 ### 4. 固定版本、升级与回退（可选）
-默认命令跟随 GitHub 源，不等于锁定最新 Release。需要可重复安装时，使用已发布的 Git tag（下例为 v0.10.1，其余版本见 [Releases](https://github.com/fishzjp/qa-skills/releases)）：
+默认命令跟随 GitHub 源，不等于锁定最新 Release。需要可重复安装时，使用已发布的 Git tag（下例为 v0.10.2，其余版本见 [Releases](https://github.com/fishzjp/qa-skills/releases)）：
 
 ```bash
-git clone --branch v0.10.1 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
+git clone --branch v0.10.2 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
 cd qa-skills-stable
 ./install.sh --target ~/.agents/skills
 ```

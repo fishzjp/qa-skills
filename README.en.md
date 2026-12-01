@@ -111,10 +111,10 @@ Inputs can be text, a PRD, API documentation or existing cases. Code adds implem
 The full workflow pauses for clarification, execution strategy, bug classification and budget decisions. For one stage only, use a request from the table below.
 
 ### 4. Pin a version, upgrade or roll back (optional)
-The default command follows the GitHub source; it does not pin the latest Release. For repeatable installation, use a published Git tag (v0.10.1 in the example below; other versions are listed under [Releases](https://github.com/fishzjp/qa-skills/releases)):
+The default command follows the GitHub source; it does not pin the latest Release. For repeatable installation, use a published Git tag (v0.10.2 in the example below; other versions are listed under [Releases](https://github.com/fishzjp/qa-skills/releases)):
 
 ```bash
-git clone --branch v0.10.1 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
+git clone --branch v0.10.2 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
 cd qa-skills-stable
 ./install.sh --target ~/.agents/skills
 ```

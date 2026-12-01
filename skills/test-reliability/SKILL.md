@@ -3,7 +3,7 @@ name: test-reliability
 description: "Govern flaky tests and suite reliability: rerun-pass verdicts, root-cause classes, quarantine, retry semantics, health metrics. Not for: in-run failures (e2e/api), triage, confirmed bugs. 治理 flaky 测试与套件可靠性：时好时坏/重跑变绿判定、根因四分类、隔离门禁、重试诚实语义、健康度。不用于：执行中单条失败（e2e/api）、批量分流（triage）、已确认 Bug（bug-analysis）。"
 license: MIT
 metadata:
-  version: "0.10.1"
+  version: "0.10.2"
   display-name: "测试可靠性治理"
   publisher: fishzjp/qa-skills
 ---

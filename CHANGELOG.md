@@ -3,12 +3,17 @@
 本项目所有显著变更都记录在此，格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [0.10.2] - 2026-12-01
 
 ### 腾讯 SkillHub 渠道更新至 0.10.1（14 个单元，2026-12-01）
 
 - 11 个既有条目（skillId 172576 起）从 0.5.0 更新到 0.10.1；新建 `qa-memory` / `test-reliability` / `ai-system-testing` 三个条目。发布副本由 `scripts/build_skillhub.py` 生成（主树保持 Agent Skills 规范形态）。
 - 平台侧更新需过审核：发布后数分钟内 3 个条目已在搜索索引生效，其余条目审核通过前仍显示旧版本。发布流程与限频节奏见 RELEASING.md。
+
+### automated-e2e-testing 补「失败归因与修复纪律」（2026-12-01）
+
+- **问题**：E2E 执行有失败时，Agent 常见的"修法"是改测试——放宽断言、跳过用例、调大超时——运行变绿而产品缺陷被掩盖。skill 此前只对"重跑变绿"的 flaky 场景有纪律，对"改测试变绿"没有任何约束；宿主或工具侧的自动修复（Playwright Healer agent、`--update-snapshots`）同样会把断言改掉而无人复核。
+- **改动**：工作流一步骤 5 新增失败归因（产品缺陷 / 测试缺陷 / 环境三分）与对应处置：测试缺陷可以修定位器、等待与数据但不得削弱断言；产品缺陷保留失败测试并记 Bug；环境按 flaky 定性流程；修订保留原始失败、diff 与重跑结果，工具自动改测试时交付前逐条复核断言。Common Mistakes 同步加一行。
 
 ### 状态证据收据：关闭的 Bug 必须说得出凭什么关的；退出码与分流表自洽（2026-12-01）
 
@@ -880,7 +885,8 @@ v2 改造：从两个 skill 升级为全生命周期 QA Agent Skills 框架。
 - 双轨产物：markmap（人执行）+ Test Case Schema（机器消费）
 - 早期迭代：test-case-writing 代码驱动增强、两层审查架构、二阶交叉覆盖
 
-[Unreleased]: https://github.com/fishzjp/qa-skills/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/fishzjp/qa-skills/compare/v0.10.2...HEAD
+[0.10.2]: https://github.com/fishzjp/qa-skills/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/fishzjp/qa-skills/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/fishzjp/qa-skills/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/fishzjp/qa-skills/compare/v0.8.1...v0.9.0

@@ -3,7 +3,7 @@ name: qa
 description: "End-to-end QA entry: \"test this feature fully\" orchestrates requirements, strategy, cases, review, execution, bugs, regression, report; resumable. Single-stage tasks use their stage skill. 端到端测试唯一入口：“帮我测试这个需求/功能”时编排需求→策略→用例→审查→执行→Bug 分析→回归→报告，落盘可续跑；单阶段诉求直接用对应阶段 skill。"
 license: MIT
 metadata:
-  version: "0.10.1"
+  version: "0.10.2"
   display-name: "QA 测试流水线"
   publisher: fishzjp/qa-skills
 ---
