@@ -384,6 +384,36 @@ class BenchmarkRunScoringTests(unittest.TestCase):
         self.assertEqual(r["gates_passed"], 0)
 
 
+class StrategyFencePlacementTests(unittest.TestCase):
+    """scope 键在文件里、却不在闭合的 ```yaml 块里时，报错要指向真正的原因。
+
+    触发场景（2026-12-01 发版前模型对照，6 份策略产出里 2 份）：弱档模型开了 ```yaml 忘了收尾，
+    整份文档余下内容都成了代码块；校验器只报「未找到含 type_scope 的 yaml 代码块」，
+    把人引向补章节而不是补一行结束围栏。
+    """
+
+    def _errors(self, text):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "测试策略.md"
+            p.write_text(text, encoding="utf-8")
+            return validate_schema.validate_strategy(p)[0]
+
+    def test_unclosed_yaml_fence_is_named_with_its_line(self):
+        text = "# 测试策略\n\n```yaml\n" + TEN_AXES_FLOW.replace("```\n", "") + "\n\n## 待澄清\n\n- Q1: 是否有 UI？\n"
+        errors = self._errors(text)
+        self.assertTrue(any("未闭合" in e and "第 3 行" in e for e in errors), errors)
+        self.assertFalse(any("未找到含 type_scope" in e for e in errors), errors)
+
+    def test_scope_outside_a_yaml_fence_is_named(self):
+        text = "# 测试策略\n\n```yml\n" + TEN_AXES_FLOW + "```\n"      # 闭合的块，但信息串不是 yaml
+        errors = self._errors(text)
+        self.assertTrue(any("代码块之外" in e for e in errors), errors)
+
+    def test_unrelated_unclosed_fence_does_not_hide_a_closed_scope_block(self):
+        text = "# 测试策略\n\n```yaml\n" + TEN_AXES_FLOW + "\n\n```text\n未闭合的无关代码块\n"
+        self.assertEqual(self._errors(text), [])
+
+
 class BenchmarkRunDevinRegressionTests(unittest.TestCase):
     """benchmark_run 的三处漏判（Devin 评审 PR #14，2026-11-30 复现）。
 

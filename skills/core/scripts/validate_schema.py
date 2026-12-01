@@ -601,6 +601,28 @@ def extract_scope_blocks(text):
     return "\n".join(parts) if parts else None
 
 
+def _unclosed_fence_line(text):
+    """type_scope / functional_scope / depth_budget 是否落在一个没闭合的围栏里；是则返回开栏行号（从 1 起）。
+
+    弱档实测（2026-12-01 发版前对照，6 份策略产出里 2 份）：模型开了 ```yaml 后忘记收尾，
+    整份文档余下内容都成了代码块——校验器读不到其中的 type_scope，此前只报「未找到 yaml
+    代码块」，把人引向补章节而不是补围栏。闭合围栏：同字符、长度不短于开栏、后面不带信息串。
+    """
+    fence = None   # [围栏字符, 开栏长度, 开栏行号, 块内是否出现 scope 键]
+    for no, ln in enumerate(text.split("\n"), 1):
+        m = re.match(r"^\s*(`{3,}|~{3,})", ln)
+        if m:
+            run = m.group(1)
+            if fence is None:
+                fence = [run[0], len(run), no, False]
+            elif run[0] == fence[0] and len(run) >= fence[1] and not ln.strip()[len(run):].strip():
+                fence = None
+            continue
+        if fence is not None and re.match(r"^\s*(?:type_scope|functional_scope|depth_budget)\s*:", ln):
+            fence[3] = True
+    return fence[2] if fence is not None and fence[3] else None
+
+
 def _handoff_ref_exists(ref, base):
     """handoff_ref 是否指向真实存在的移交包（V5 断链实体核验）。
 
@@ -628,6 +650,17 @@ def validate_strategy(path, repo_root=None):
     text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
     block = extract_scope_blocks(text)
     if block is None:
+        if re.search(r"(?m)^[ \t]*(?:type_scope|functional_scope|depth_budget)[ \t]*:", text):
+            # scope 键在文件里，但不在任何闭合的 ```yaml 块里：指出真正的原因
+            open_line = _unclosed_fence_line(text)
+            if open_line is not None:
+                errors.append(
+                    f"yaml 代码块未闭合：第 {open_line} 行的围栏没有结束标记，其中的 type_scope / depth_budget "
+                    "校验器读不到（渲染时其后全文也会显示成代码）——在该 yaml 块末尾补一行 ``` 后重跑")
+            else:
+                errors.append("type_scope 写在 ```yaml 代码块之外——请放进一个闭合的 ```yaml 围栏里"
+                              "（校验器只读 ```yaml 代码块；其他信息串的围栏与无围栏的缩进块都不读）")
+            return errors, warnings
         # 单参数调用时可能是"误把用例文件当策略文件"——给可执行提示，而不是让人卡在
         # 「未找到 type_scope」这种与用例无关的错上（qa 阶段 3 判据曾这么写，实测踩到）
         if re.search(r"^\s*[-*]\s+(?:\*\*)?\s*TC-\d+-\d+", text, re.M):
