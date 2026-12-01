@@ -20,6 +20,17 @@ done
 }
 SRC_ROOT="$REPO_ROOT/skills"
 
+# 归属指纹只认 frontmatter（文件首对 --- 之间）里的 slug 行，与 install.sh / verify_install.py 同口径。
+# 此前对整个 SKILL.md 做 grep：第三方 skill 的正文恰好有一行 `slug: qa`，就会被当成
+# 本框架单元被删除（2026-11-30 工程审计实测）
+frontmatter_slug() {  # $1=单元目录名  $2=SKILL.md 路径
+  awk -v want="slug: $1" '
+    NR == 1 { if ($0 != "---") exit 1; fm = 1; next }
+    fm && $0 == "---" { exit 1 }
+    fm && $0 == want { ok = 1; exit }
+    END { exit !ok }' "$2" 2>/dev/null
+}
+
 usage() { sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-1}"; }
 
 TARGET="" AUTO=false
@@ -88,24 +99,35 @@ trap 'exit 143' TERM
 printf '%s\n' "$$" > "$LOCK_DIR/pid"
 
 echo "将从 $TARGET 卸载："
+removed=0 skipped=0
 for d in "${SKILL_DIRS[@]}"; do
   [ -e "$TARGET/$d" ] || [ -L "$TARGET/$d" ] || continue
   # 防误删：确认是我们装的（软链指向本仓库，或目录里有 SKILL.md/为 core）
   if [ -L "$TARGET/$d" ]; then
-    [ "$(readlink "$TARGET/$d")" = "$SRC_ROOT/$d" ] || { echo "  跳过 ${d}（软链不指向本仓库）"; continue; }
+    [ "$(readlink "$TARGET/$d")" = "$SRC_ROOT/$d" ] || { echo "  跳过 ${d}（软链不指向本仓库）"; skipped=$((skipped + 1)); continue; }
   elif [ "$d" = "core" ]; then
     # 用本框架特有文件指纹识别，防误删同名无关目录：通用名两件缺一不可，
     # 且需含框架独创命名（test-type-matrix / clarify-pattern）至少其一
     if [ ! -f "$TARGET/$d/evidence.md" ] || [ ! -f "$TARGET/$d/report-template.md" ] \
        || { [ ! -f "$TARGET/$d/test-type-matrix.md" ] && [ ! -f "$TARGET/$d/clarify-pattern.md" ]; }; then
-      echo "  跳过 ${d}（非本框架 core 目录）"; continue
+      echo "  跳过 ${d}（非本框架 core 目录）"; skipped=$((skipped + 1)); continue
     fi
-  elif [ -f "$TARGET/$d/SKILL.md" ] && grep -q "^slug: ${d}$" "$TARGET/$d/SKILL.md" 2>/dev/null; then
+  elif [ -f "$TARGET/$d/SKILL.md" ] && frontmatter_slug "$d" "$TARGET/$d/SKILL.md"; then
     : # 本框架 skill（frontmatter slug 指纹与 install.sh 的归属校验一致）
   else
-    echo "  跳过 ${d}（非本框架 skill 目录）"; continue
+    echo "  跳过 ${d}（非本框架 skill 目录）"; skipped=$((skipped + 1)); continue
   fi
-  rm -rf "$TARGET/$d"; echo "  移除 $d"
+  rm -rf "$TARGET/$d"; echo "  移除 $d"; removed=$((removed + 1))
 done
 [ -f "$TARGET/qa-skills.VERSION" ] && rm -f "$TARGET/qa-skills.VERSION"
-echo "✅ 卸载完成（其余 skill 未动）"
+# 跳过的目录不是"卸载成功"的一部分：全跳过时报失败（--link 安装后仓库被移动 / 改名时，
+# 14 个软链全部"不指向本仓库"，此前仍打印「卸载完成」exit 0，VERSION 却已删除）
+if [ "$removed" -eq 0 ]; then
+  echo "❌ 没有移除任何单元（跳过 ${skipped} 个未通过归属校验的同名目录，均未改动）。" >&2
+  echo "   软链安装后仓库被移动或改名时会出现这种情况：请从原仓库路径运行，或手动核对后删除。" >&2
+  exit 1
+fi
+if [ "$skipped" -gt 0 ]; then
+  echo "⚠️  跳过 ${skipped} 个未通过归属校验的同名目录（未改动），请核对是否为其他来源的安装。"
+fi
+echo "✅ 卸载完成（移除 ${removed} 个单元；其余 skill 未动）"

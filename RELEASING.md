@@ -29,6 +29,7 @@ dsh 用户与其他宿主统一从 GitHub 安装：`./install.sh --target ~/.dsh
 | 3 | Claude Code（`~/.claude/skills`，裸 HOME 沙箱） | 整仓 `--skill '*' -g -a claude-code` | ✅ 12 单元全就位、core 文档在位 | 2026-09-07 C0 批（0.8.0） |
 | 4 | Codex 目标（`-a codex`，裸 HOME 沙箱） | 整仓 `--skill '*'` | ✅ 12 单元落位共享目录 `~/.agents/skills`（CLI 对 Codex 的承载形态，未建 `~/.codex/`）、85 处 `../core/` 引用全通、core 完整 | 2026-09-08 C0 收官批 |
 | 5 | Codex 项目目录（临时项目，本地源） | skills CLI 1.7.4 `--skill '*' --agent codex --yes` | ✅ 13 单元、完整文件与 core 引用通过 | 2026-10-21；`scripts/skills_cli_smoke.py` 可复验，不证明 GitHub 网络拉取或真实宿主触发 |
+| 6 | DeepSeek Harness（dsh，文件路径与当时的 npm 插件路径双轨） | `./install.sh --target ~/.dsh/skills`（当时 11 单元版本） | ✅ 端到端：11 单元识别 / 触发 / markmap + schema 双产物落盘 / `../core/*` 按需加载 / `validate_schema.py` 被调用；同时发现弱模型对 `../` 相对路径解析抖动（一次正确、一次丢 `../`） | 2026-08-27，v0.5.1（CHANGELOG 0.5.1 的 dsh 插件条目）；npm 插件分发已于 2026-10-21 停止 |
 
 网络集成检查与离线检查分开：`python3 scripts/skills_cli_smoke.py` 需要 Node.js 24 和网络，CI 的 Install integration 可手动运行或按周运行；不会进行全局安装或调用模型。
 
@@ -90,7 +91,7 @@ git diff --stat                                                  # 复验：每�
 | 触发条件 | 必做同步 |
 |----------|----------|
 | 定版触及 `index.html`（或每版例行） | `index.html` JSON-LD `softwareVersion` 随版本号同步（0.9.0 审查发现该字段曾停更两个版本——GEO 层的机器可读事实不得陈旧） |
-| 新增 / 下线 skill 单元 | 安装器清单自动派生自 `skills/*/SKILL.md`（install.sh / uninstall.sh 无需改清单）；package.json description 中的 skill 计数与枚举；双语 README 技能表与徽章、`llms.txt` skill 清单与计数；`tests/install_smoke.sh` 的单元数下限与 bug_report.yml 问题区域下拉（如适用）；`index.html` ticker 枚举与 featureList 能力项；`.dsh/plugins/qa-skills.js` 文件头注释的技能计数（历史兼容代码中的事实陈述） |
+| 新增 / 下线 skill 单元 | 安装器清单自动派生自 `skills/*/SKILL.md`（install.sh / uninstall.sh 无需改清单）；package.json description 中的 skill 计数与枚举；双语 README 技能表与徽章、`llms.txt` skill 清单与计数；`tests/install_smoke.sh` 的单元数下限与 bug_report.yml 问题区域下拉（如适用）；`index.html` ticker 枚举与 featureList 能力项；`.dsh/plugins/qa-skills.js` 文件头注释的技能计数（历史兼容代码中的事实陈述）。其中**计数与名称**（徽章 / 技能表 / llms.txt / package.json / core 索引 / 落地页目录与 ticker / 下拉 / dsh 头注释 / `skills.sh.json` 分组）由 `scripts/validate_repo.py` 的 skill 清单门机器校验，漏改即红；自由文本（如 featureList 能力项）仍靠人工 |
 | 新增 / 下线 core 共享文档 | `skills/core/SKILL.md` 的完整索引与 README 中受影响的说明；涉及指纹文件的更名需同改 `install.sh`/`uninstall.sh` 的 `owns_unit` 判据 |
 | core 文档在触发措辞上影响其他 skill | 相互指向的 description / When NOT to Use 同步修订 |
 

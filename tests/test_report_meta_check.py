@@ -103,6 +103,19 @@ class ReportMetaCheckTests(unittest.TestCase):
         self.assertTrue(any("severity='P0'" in e for e in errors), errors)
         self.assertTrue(any("status='待定'" in e for e in errors), errors)
 
+    def test_only_bugs_section_is_scanned_for_bug_entries(self):
+        """E5 只校验 bugs: 段。机读块里别的列表（如隔离清单）条目带 status 字段时，
+        此前被当成缺 severity 的 bug 条目误报（2026-11-30 工程审计实测）。"""
+        text = GOOD.replace("bugs:\n", "quarantine:\n  - id: TC-02-03, status: blocked\nbugs:\n")
+        code, (errors, _) = self._run(text)
+        self.assertEqual(errors, [])
+        self.assertEqual(code, 0)
+
+    def test_directory_argument_is_a_clean_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            code = rmc.main([td])
+        self.assertEqual(code, 1)
+
 
     def test_trailing_comments_do_not_break_parsing(self):
         """模板与真实产物普遍带行尾注释，Agent 会照抄——注释不得导致误报。
@@ -123,6 +136,33 @@ class ReportMetaCheckTests(unittest.TestCase):
         code, (errors, _) = self._run(text)
         self.assertEqual(code, 1)
         self.assertTrue(any("仍是模板占位符" in e or "占位符" in e for e in errors), errors)
+
+class SourceRunAdhocTests(unittest.TestCase):
+    """source_run 枚举补 adhoc（2026-11-09 全流水线端到端实测暴露）。
+
+    用户即席触发的全量首轮（"帮我把这个功能完整测一遍"）不是 CI 流水线场景，
+    原三值枚举导致被迫错标 nightly-full。补 adhoc 后 Round 33 类场景可如实登记。
+    """
+
+    def test_adhoc_value_accepted(self):
+        errors, _ = self._check(ec="0", oi="0", extra="",
+                                source_run="adhoc")
+        self.assertFalse(any("source_run" in e for e in errors), errors)
+
+    def test_unknown_still_rejected(self):
+        errors, _ = self._check(ec="0", oi="0", extra="",
+                                source_run="manual-trigger")
+        self.assertTrue(any("source_run" in e for e in errors), errors)
+
+    def _check(self, ec, oi, extra, source_run="pr-smoke"):
+        text = GOOD.replace("source_run: pr-smoke", f"source_run: {source_run}") \
+                   .replace("exit_code_hint: 1", f"exit_code_hint: {ec}") \
+                   .replace("open_items: 2", f"open_items: {oi}")
+        if extra:
+            block_end = text.rindex("```")
+            text = text[:block_end] + extra + "\n" + text[block_end:]
+        return rmc.check(text)
+
 
 if __name__ == "__main__":
     unittest.main()

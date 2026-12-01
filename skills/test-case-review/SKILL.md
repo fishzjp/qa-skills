@@ -2,7 +2,7 @@
 name: test-case-review
 slug: test-case-review
 displayName: 测试用例评审
-version: 0.9.0
+version: 0.10.0
 description: "Review existing test cases (legacy, others', AI) for coverage and executability: build a testable-points baseline, assess independently, revise in place with records. Not for: writing cases from scratch (test-case-writing), pipeline. 审查已有用例（存量/他人/AI 产出）的覆盖与可执行性：先建基准再独立评估，修订留审查记录。不用于：从零写用例、写时自审、流水线。"
 ---
 
@@ -13,6 +13,8 @@ description: "Review existing test cases (legacy, others', AI) for coverage and 
 - **输入**：已有用例文件（markmap + Schema，若无可先行抽取）、PRD / 需求模型、代码仓库
 - **输出（落盘）**：**直接修订用例文件**（修订后重新抽取 Schema）+ 审查记录（文件末尾附录）
 - **审查记录内容**：缺失 / 冗余 / 错误 / 高风险未覆盖，按 TC 编号列出
+
+> **安装依赖**：本 skill 引用同级目录 `core/` 下的共享文件（文中写作 `../core/…`）。引用的文件不存在 = 只装了本 skill、没装 `core/`：请用户重新执行全量安装（`npx skills add fishzjp/qa-skills --skill '*'`，或重跑原 `install.sh` 命令），不要在缺 `core/` 的情况下继续。
 
 ## When to Use
 

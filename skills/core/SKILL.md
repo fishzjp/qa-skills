@@ -2,7 +2,7 @@
 name: core
 slug: core
 displayName: QA 共享知识库
-version: 0.9.0
+version: 0.10.0
 description: "qa-skills shared knowledge base — dependency, NOT triggerable: executability standards, evidence grading, risk model, type matrix, templates, scripts. Never invoke standalone; always install with the skills, or references break. 共享知识库（依赖单元，非触发 skill）：承载全系列引用的方法/模板/脚本。任何测试任务不要独立触发；装其他 skill 必须连装。"
 ---
 
@@ -31,7 +31,7 @@ bug-analysis / regression-testing / test-reliability / qa-memory / ai-system-tes
 | `pipeline-integration.md` | 流水线集成与非交互运行约定（⏸ 检查点降级、产物落盘、退出码语义、CI 触发分层与失败回流） |
 | `report-template.md` | 测试报告模板 |
 | `methods/*.md` | 设计方法细则（边界 / 数据驱动 / 权限 / 状态机）与执行层造数模式（数据工厂） |
-| `scripts/*.py` | Schema 校验器、类型信号扫描器、用例红线检查器、报告机读摘要校验器 |
+| `scripts/*.py` | Schema 校验器、类型信号扫描器、用例红线检查器、报告机读摘要校验器、探索笔记校验器、Bug 条目校验器、回归清单校验器、基准确定性评分运行器（benchmark_run） |
 
 ## When NOT to Use
 

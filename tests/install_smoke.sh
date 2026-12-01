@@ -9,7 +9,9 @@
 # 仅对单元数设下限，防清单被误删时冒烟"安静地变绿"。
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# pwd -P 取物理路径，与 install.sh 的 REPO_ROOT 同口径：仓库经 symlink 别名访问时
+# （macOS 的 /tmp、/var 即系统级实例），逻辑路径下 --link 断言"软链指向本仓库"必然不等
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TD="$(mktemp -d)"
 trap 'rm -rf "$TD"' EXIT
 

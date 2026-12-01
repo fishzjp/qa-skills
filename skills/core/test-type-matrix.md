@@ -1,6 +1,6 @@
 # 测试类型决策矩阵（test-type-matrix）
 
-> 类型域测试决策的**唯一真相源**：test-strategy 全轴扫描时**按组加载**本文件对应小节，产出 type_scope；test-case-writing 消费 type_scope 时按第 12 节映射产出。决策原则（全轴必答 / include 挂信号 / exclude 挂理由 / depth 与 execution 分离 / 单一真相 / 弱模型优先）与工作流落地见 test-strategy 的 SKILL.md；type_scope 的 Schema 结构与 V1–V5 校验规则以 `../core/scripts/validate_schema.py` 的 docstring 与实现为权威定义。
+> 类型域测试决策的**唯一真相源**：test-strategy 全轴扫描时**按组加载**本文件对应小节，产出 type_scope；test-case-writing 消费 type_scope 时按第 12 节映射产出。决策原则（全轴必答 / include 挂信号 / exclude 挂理由 / depth 与 execution 分离 / 单一真相 / 弱模型优先）与工作流落地见 test-strategy 的 SKILL.md；type_scope 的 Schema 结构与 V1–V6 校验规则以 `../core/scripts/validate_schema.py` 的 docstring 与实现为权威定义。
 
 **矩阵版本**：v1（2026-08-23）。轴集合增删必须升版本号。
 
@@ -44,7 +44,7 @@
 - **成本因子**：独立压测环境、可重置数据、基准噪音控制
 - **消费方式**：脚本型——standard 及以上不产手动用例，产压测模型与执行物进执行策略裁决；light 产代码审查清单条目（Cx 通道）
 
-## 4. 轴 2 业务安全（security-business）
+## 4. 轴 2 业务安全（security_business）
 
 - **需求信号**：多角色 / 权限层级；隐私数据（手机号 / 身份证 / 地址）；资金操作；合规要求（个保法 / GDPR）；**内部信号**：功能域 permission 轴 depth ≥ standard
 - **代码信号**：鉴权中间件覆盖面缺口〔S〕；对象级授权缺失模式〔S〕（user_id 来自请求参数而非会话）；可枚举 ID 直接引用；敏感字段明文返回或落日志；SQL 拼接

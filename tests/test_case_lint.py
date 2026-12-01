@@ -278,7 +278,7 @@ class BookkeepingTests(unittest.TestCase):
     """E9：审查记录账目必须与实际一致（模型产出实测 8/8 不符，人写示例精确）。"""
 
     def _doc(self, record):
-        return make_doc(good_case()) + "\n## 审查记录\n" + record
+        return make_doc(good_case()) + "\n## 审查记录（test-case-review 2026-11-09）\n" + record
 
     def test_matching_counts_pass(self):
         doc = self._doc("- 审查前：1 条用例，1 个模块\n- 审查后：1 条用例，1 个模块\n")
@@ -328,11 +328,6 @@ class RealCorpusDiscriminationTests(unittest.TestCase):
 
     def test_without_skills_output_is_rejected(self):
         self.assertTrue(self._errors("test-cases_without-skills.md"))
-
-
-if __name__ == "__main__":
-    unittest.main()
-
 
 class PriorityConcentrationTests(unittest.TestCase):
     """W5：P0（冒烟）占比过高的告警（2026-11-09）。
@@ -446,3 +441,140 @@ class DevinCaseLintRegressionTests(unittest.TestCase):
             "审查前：6 条，审查后：6 条", n=6, title="用{手机号}登录"))[1] if f.code == "E5"]
         self.assertTrue(e5)
         self.assertIn("标题", e5[0].message)
+
+
+class ReviewAttributionTests(unittest.TestCase):
+    """审查记录节标题归属三态（Round 35 引入，Round 42 修矛盾后的现行语义）。
+
+    - `审查记录（test-case-review …）` = 独立审查（qa 阶段 4 判据）→ 过闸
+    - `审查记录（test-case-writing 写时自审…）` = 阶段 3 自审 → 过闸（诚实标注不该被罚）
+    - 归属不明的裸标题/其他 → E9（续跑时会被误当独立审查）
+    归属按标题括号**首个 token** 判定，防子串绕过（实测有产物被迫写
+    「写时自审；非独立 test-case-review」混合标题过旧版子串检查）。
+    """
+
+    def _doc(self, review_heading):
+        base = "# 用例\n## 1. 模块\n\n"
+        for i in range(1, 7):
+            base += (f"- TC-01-{i:02d} 用例{i} [P1]\n"
+                     "  - 操作步骤: 1. 打开页面\n  - 预期结果: 显示成功，1 秒内可见\n")
+        return base + f"\n## {review_heading}\n\n- 审查前：6 条，审查后：6 条\n"
+
+    def _e9(self, heading):
+        return [f for f in case_lint.lint(self._doc(heading))[1]
+                if f.code == "E9" and "归属不明" in f.message]
+
+    def test_independent_review_attribution_passes(self):
+        self.assertEqual(self._e9("审查记录（test-case-review 2026-11-09）"), [])
+        self.assertTrue(case_lint.is_independent_review_heading(
+            "## 审查记录（test-case-review 2026-11-09）"))
+
+    def test_self_review_attribution_passes(self):
+        """阶段 3 诚实标注的写时自审节必须能过闸（Round 42 修复的矛盾）。"""
+        self.assertEqual(self._e9("审查记录（test-case-writing 写时自审）"), [])
+        self.assertFalse(case_lint.is_independent_review_heading(
+            "## 审查记录（test-case-writing 写时自审）"))
+
+    def test_hybrid_title_is_self_review_not_independent(self):
+        """子串绕过封堵：混合标题按首 token 归类为自审，不算独立审查落款。"""
+        h = "## 审查记录（test-case-writing 写时自审；非独立 test-case-review）"
+        self.assertFalse(case_lint.is_independent_review_heading(h))
+        self.assertEqual(self._e9("审查记录（test-case-writing 写时自审；非独立 test-case-review）"), [])
+
+    def test_bare_heading_flagged(self):
+        self.assertTrue(self._e9("审查记录"), "归属不明的裸标题应被拦截")
+
+    def test_generic_review_heading_flagged(self):
+        self.assertTrue(self._e9("审查记录（自查）"), "「自查」不是规范归属，应被拦截")
+
+
+class ProsePlaceholderBoundaryTests(unittest.TestCase):
+    """E5 扫描面边界钉死（Round 39 误报面评估结论，460 份归档产物实测）。
+
+    评估背景：审计登记了"导读散文占位符不扫"盲区（regression_fixtures 负对照）。
+    本轮实测两种扩展方案的误报面后**拒绝 ERROR 级扩展**：
+    - 散文中文花括号命中 20/460 份，逐条核查全部是**技术格式引用**
+      （`oss://…/orders_{日期}.csv` 路径模板、`user:profile:{用户编号}` 缓存键——
+      材料原文即含变量形式，引用不是模板残留）；
+    - 裸 TODO 命中 37/460 份，主体是表头（`替代方案 / TODO`）、交叉引用
+      （`见导读区 TODO`）与自审描述——且带找谁标注的 TODO 是 case-format.md
+      明确要求的行为（"信息未知时不省略——列占位行标注「TODO：向 {谁} 索取」"）。
+    本测试钉住该边界：同一 token 在**用例字段**里是 E5 错误，在**导读散文/技术格式
+    引用**里不是。未来若要扩大扫描面，必须先让本测试有意识地翻红。
+    """
+
+    def test_field_placeholder_still_error(self):
+        """正向对照：字段里的 {日期} 仍是 E5（既有行为不回退）。"""
+        doc = ("# 用例\n## 1. 模块\n\n- TC-01-01 导出文件 [P1]\n"
+               "  - 操作步骤: 1. 触发导出\n"
+               "  - 预期结果: 文件上传至 orders_{日期}.csv\n")
+        e5 = [f for f in case_lint.lint(doc)[1] if f.code == "E5"]
+        self.assertTrue(e5, "字段内花括号占位符必须仍被 E5 拦截")
+
+    def test_preamble_todo_with_owner_not_flagged(self):
+        """导读环境表的带主 TODO 是 case-format 要求的行为，不得报 E5。"""
+        doc = ("# 用例导出功能 测试用例\n\n## 环境与账号表\n\n"
+               "- 管理后台入口地址：**TODO**（待运营确认）\n"
+               "- 运营测试账号：**TODO**（待运营提供）\n\n"
+               "## 1. 模块\n\n- TC-01-01 导出 [P1]\n"
+               "  - 操作步骤: 1. 触发导出\n  - 预期结果: 生成 CSV 文件\n")
+        errs = [f for f in case_lint.lint(doc)[1] if f.severity == "error"]
+        self.assertFalse(any("TODO" in f.message for f in errs),
+                         "带找谁标注的导读 TODO 不应被判错")
+
+    def test_prose_technical_format_not_flagged(self):
+        """散文/表格中引用系统路径与键名格式（含中文变量）不报 E5——实测合法形态。"""
+        doc = ("# 用例导出功能 测试用例\n\n## 功能简介\n\n"
+               "| 对象存储服务 | 存储导出的 CSV，路径格式 `oss://reports/orders/orders_{日期}.csv` |\n"
+               "| 缓存 | 键格式 `user:profile:{用户编号}` |\n\n"
+               "## 1. 模块\n\n- TC-01-01 导出 [P1]\n"
+               "  - 操作步骤: 1. 触发导出\n  - 预期结果: 生成 CSV 文件\n")
+        errs = [f for f in case_lint.lint(doc)[1] if f.severity == "error"]
+        self.assertFalse(any(f.code == "E5" for f in errs),
+                         "导读散文中的技术格式引用不应被判占位符")
+
+
+class OfficialTemplateSelfGateTests(unittest.TestCase):
+    """core 文档里的官方模板填上真实内容后，必须过得了它自己配套的闸门。
+
+    触发场景（Devin 评审 PR #14，2026-11-30 模型实测复现）：case-format.md §10 的写时自审模板
+    输出裸标题「## 审查记录」，而 E9 归属核验恰恰拦截裸标题——照官方模板写的产物被自己的闸门
+    拦在定稿前。模板与闸门分处两份文件、各改各的就会再次出现这种互相矛盾，故让测试直接读模板。
+    """
+
+    CASES = ("# 优惠券 测试用例\n\n**功能简介**：创建优惠券。**角色**：运营 → 创建。\n\n"
+             "**环境与账号**：后台 → 券工场；运营账号 ops001。\n\n**术语表**：券 = 优惠券。\n\n"
+             "**图例**：P0=冒烟 / P1=常规 / P2=边界。\n\n## 1. 创建\n\n"
+             "- **TC-01-01 正常创建** [P0]\n  - 操作步骤: 1. 填写必填项 2. 点击提交\n  - 预期结果: 列表出现新优惠券\n"
+             "- **TC-01-02 名称超长拦截** [P1]\n  - 操作步骤: 1. 名称填 21 个字 2. 点击提交\n  - 预期结果: 名称下方出现红字错误提示，无法提交\n")
+
+    def _self_review_block(self):
+        tpl = (REPO / "skills" / "core" / "case-format.md").read_text(encoding="utf-8")
+        i = tpl.index("```markdown\n## 审查记录")
+        return tpl[i + len("```markdown\n"):tpl.index("```", i + 12)]
+
+    def _filled(self, block, before=(2, 1), after=(2, 1), added=0, adjusted=0, dist="1/1/0"):
+        out, n_case, n_mod = block, 0, 0
+        out = out.replace("审查前：XX 条用例，XX 个模块", f"审查前：{before[0]} 条用例，{before[1]} 个模块")
+        out = out.replace("审查后：XX 条用例，XX 个模块", f"审查后：{after[0]} 条用例，{after[1]} 个模块")
+        out = out.replace("新增：XX 条", f"新增：{added} 条").replace("调整：XX 条", f"调整：{adjusted} 条")
+        return out.replace("XX/XX/XX", dist)
+
+    def test_self_review_template_with_true_numbers_passes(self):
+        findings = case_lint.lint(self.CASES + "\n" + self._filled(self._self_review_block()))[1]
+        self.assertEqual([f"{f.code} {f.message}" for f in findings if f.severity == "error"], [])
+
+    def test_self_review_template_is_signed(self):
+        heading = self._self_review_block().splitlines()[0]
+        self.assertTrue(case_lint.REVIEW_SELF_RE.search(heading) and not case_lint.is_independent_review_heading(heading),
+                        f"写时自审模板标题须带「（test-case-writing 写时自审）」落款：{heading!r}")
+
+    def test_review_skill_template_is_independent_review(self):
+        """test-case-review SKILL.md 的审查记录模板必须被机器口径认成独立审查（qa 阶段 4 判据）。"""
+        text = (REPO / "skills" / "test-case-review" / "SKILL.md").read_text(encoding="utf-8")
+        heading = next(ln for ln in text.splitlines() if ln.startswith("## 审查记录"))
+        self.assertTrue(case_lint.is_independent_review_heading(heading), heading)
+
+
+if __name__ == "__main__":
+    unittest.main()

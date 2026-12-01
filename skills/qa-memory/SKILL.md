@@ -2,7 +2,7 @@
 name: qa-memory
 slug: qa-memory
 displayName: QA 项目知识库
-version: 0.9.0
+version: 0.10.0
 description: "Maintain the .qa/ knowledge base of cross-session QA knowledge (quirks, flaky verdicts, defect patterns, contract changes); read before test tasks. Not for: pipeline state, case files (test-case-writing). 维护被测项目 .qa/ 跨会话知识库（环境怪癖、flaky、缺陷模式、契约变更）读写治理；任务前先读取。不用于：流水线状态、用例文件读写（test-case-writing）。"
 ---
 
@@ -14,6 +14,8 @@ description: "Maintain the .qa/ knowledge base of cross-session QA knowledge (qu
 - **输出（落盘）**：`.qa/` 目录——`INDEX.md`（派生视图，≤150 行）+ 六个主题文件（唯一真相源）：env-notes / flaky-tests / defect-patterns / api-contracts / app-domain / workflows
 - **条目格式**：以 [entry-schemas.md](references/entry-schemas.md)（此时加载）为唯一权威——H2 标题（`## YYYY-MM-DD 标题`，**创建后不可变**）+ fenced-yaml 元数据（受限子集）+ 固定段落正文
 - **门禁**：[memory_validate.py](scripts/memory_validate.py)——写入前必须通过（FAIL 修复重跑；WARN 人工确认后落盘）；`--init` 建骨架、`--rebuild-index` 重建索引
+
+> **安装依赖**：本 skill 引用同级目录 `core/` 下的共享文件（文中写作 `../core/…`）。引用的文件不存在 = 只装了本 skill、没装 `core/`：请用户重新执行全量安装（`npx skills add fishzjp/qa-skills --skill '*'`，或重跑原 `install.sh` 命令），不要在缺 `core/` 的情况下继续。
 
 ## When to Use
 

@@ -18,7 +18,7 @@
      中文产物名与代码块内示例不在校验范围
   6. 禁止跨 skill 引用：任何 skill 的文件不得引用兄弟 skill 目录内的文件——
      被多 skill 消费的方法/格式/规则一律下沉 core/（skill 自包含红线）
-  7. 各 SKILL.md frontmatter 的 version 必须与 package.json 一致（三处同步的机械防线）
+  7. 各 SKILL.md frontmatter 的 version ↔ package.json version ↔ CHANGELOG 同名定版小节三处同步（机械防线）
   8. eval/harness/*.json 与 eval/golden/*/annotation.json 必须是合法 JSON
   9. 产品自包含：skills/ 内不得引用 eval/ 等本地评测链路路径（公开分发面 = skills 产品本体）
  10. 跟踪面白名单：git 跟踪的每个文件必须落在白名单内（根目录既有文件 + 产品目录前缀）——
@@ -73,6 +73,8 @@ ALLOWED_ROOT_FILES = {
     "install.sh", "llms.txt", "package.json", "uninstall.sh",
     "CONTRIBUTING.en.md", "requirements-dev.txt", ".editorconfig", ".gitattributes",
     # llms.txt：站点根机器可读摘要（AI 引擎/agent 检索面），随 pages.yml 与落地页一同部署
+    # skills.sh.json：skills.sh 仓库页的分组展示配置（仅影响该站展示；一致性由 validate_repo 清单门校验）
+    "skills.sh.json",
 }
 ALLOWED_DIR_PREFIXES = ("skills/", "scripts/", ".github/", ".dsh/", "assets/", "examples/", "tests/")
 
@@ -128,6 +130,20 @@ def check_frontmatter(text, dirname, errors):
         errors.append(f"{dirname}/SKILL.md: frontmatter 缺 name")
     elif name.group(1).strip() != dirname:
         errors.append(f"{dirname}/SKILL.md: name '{name.group(1).strip()}' 与目录名 '{dirname}' 不一致")
+    elif not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", dirname) or len(dirname) > 64:
+        errors.append(f"{dirname}/SKILL.md: name '{dirname}' 不符合 Agent Skills 规范"
+                      "（1–64 个小写字母 / 数字，单个连字符分隔、不首尾不连续）——宿主按此校验")
+    # 归属指纹：install.sh / uninstall.sh / verify_install.py 都以 frontmatter 的 `slug: <目录名>` 判定
+    # 「这个单元是不是本框架装的」。slug 缺失或改名后升级被拒（拒绝覆盖）、卸载不认领，
+    # 而校验器此前对 slug 毫无检查（2026-11-30 变异审计：改名与删除两例全部逃逸，
+    # 只有安装冒烟的重装步骤会在一条指向别处的报错之后兜住）
+    slug = re.search(r"^slug:\s*(.+)$", fm, re.M)
+    if not slug:
+        errors.append(f"{dirname}/SKILL.md: frontmatter 缺 slug——安装器归属指纹（应为 `slug: {dirname}`），"
+                      "缺失将导致升级被拒、卸载不认领")
+    elif slug.group(1).strip() != dirname:
+        errors.append(f"{dirname}/SKILL.md: slug '{slug.group(1).strip()}' 与目录名 '{dirname}' 不一致"
+                      "（安装器归属判定以此为准，漂移后升级 / 卸载会被拒）")
     if not desc or len(desc.strip()) < 20:
         errors.append(f"{dirname}/SKILL.md: frontmatter 缺 description 或过短（需含触发词与反触发，≥20 字）")
     elif len(desc) > MAX_DESC_CHARS:
@@ -370,9 +386,39 @@ def check_versions(errors, versions):
                           "（发版时三处同步：全部 SKILL.md / package.json / CHANGELOG）")
 
 
+JUNK_SUFFIXES = (".orig", ".rej", ".tmp", ".bak", ".swp", ".pyc", ".log", ".DS_Store")
+
+
+def payload_shape_error(f, root=None):
+    """skills/ 发布载荷的文件形态；合规返回 None，否则返回违规说明。
+
+    skills/ 随安装器整体复制（cp -R），白名单内的前缀制在这里不够严：合并残留（.orig / .rej）、
+    临时文件、二进制、嵌套的 SKILL.md 都会原样进入用户宿主目录，verify_install 还会要求它们
+    在场（2026-11-30 变异审计：四类全部逃逸，安装冒烟照绿）。
+    """
+    if not f.startswith("skills/"):
+        return None
+    name = f.rsplit("/", 1)[-1]
+    if name == "SKILL.md":
+        if f.count("/") != 2:
+            return f"{f}: SKILL.md 只能出现在 skills/<单元>/ 一层——嵌套的 SKILL.md 会被宿主当成独立 skill"
+        return None
+    if name.endswith(JUNK_SUFFIXES) or name == "Thumbs.db":
+        return (f"{f}: 合并残留 / 临时文件不得入库——skills/ 随安装器整体复制，"
+                "会原样进入用户的宿主 skills 目录")
+    try:
+        head = (Path(root or REPO) / f).read_bytes()[:8192]
+    except OSError:
+        return None
+    if b"\0" in head:
+        return f"{f}: 二进制文件不得放在 skills/——发布载荷只含文本指令与脚本"
+    return None
+
+
 def check_tracked_files(errors):
     """红线 10：仓库跟踪面白名单——git ls-files 全量枚举，白名单外即违规。
 
+    白名单内的 skills/ 文件另过发布载荷形态检查（payload_shape_error）。
     无 git 环境时显式打印跳过并明示，避免静默空转假绿。
     """
     git = find_git()
@@ -390,6 +436,9 @@ def check_tracked_files(errors):
         if not f:
             continue
         if f in ALLOWED_ROOT_FILES or f.startswith(ALLOWED_DIR_PREFIXES):
+            shape = payload_shape_error(f)
+            if shape:
+                errors.append(shape)
             continue
         errors.append(f"{f}: 不在跟踪面白名单内——临时文件 / 测试数据 / 实验报告 / 开发报告 / 开发计划"
                       "等与 skills 无关内容禁止入库（确属产品内容：扩展 validate_skills.py 白名单常量"
