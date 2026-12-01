@@ -1,6 +1,6 @@
 # .qa/ 条目 Schema（entry-schemas）
 
-本文件是 `.qa/` 知识库条目格式的**唯一权威定义**：`scripts/memory_validate.py` 的校验规则与本文件同源——**改本文件必须同步改校验器与 `tests/test_memory_validator.py`**（CONTRIBUTING 架构红线 9）。
+本文件是 `.qa/` 知识库条目格式的**唯一权威定义**：`scripts/memory_validate.py` 的校验规则与本文件同源——**改本文件必须同步改校验器与 `tests/skill_scripts/test_memory_validator.py`**（CONTRIBUTING 架构红线 9）。
 
 ## 1. 条目物理形态
 
