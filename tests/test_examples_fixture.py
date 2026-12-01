@@ -1,7 +1,8 @@
 """examples/first-bug-hunt 盲测夹具的守卫。
 
-夹具对外承诺：被测实现恰好只在线索表（ANSWER_KEY.md）列出的 8 个用例上失败、参考实现全过、
-盲测材料（booking.py / requirement.md）不泄露答案。任何一条失真，用户的"对答案"就不可信。
+夹具对外承诺：被测实现恰好只在线索表（ANSWER_KEY.md）列出的 9 个用例上失败（7 个缺陷，
+B1 / B6 各两个形态）、参考实现全过、盲测材料（booking.py / requirement.md）不泄露答案。
+任何一条失真，用户的"对答案"就不可信。
 """
 import re
 import subprocess
