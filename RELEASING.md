@@ -1,16 +1,17 @@
 # 发版规则（RELEASING）
 
 > 适用对象：仓库维护者。日常改动走 [CONTRIBUTING.md](./CONTRIBUTING.md) 的提交前自检；
-> 本文约束"把一批变更收敛成一个对外版本"的完整动作。当前分发渠道为 GitHub、skills 市场与官网。
+> 本文约束"把一批变更收敛成一个对外版本"的完整动作。标准分发渠道为 GitHub、skills 市场与官网（三面同步）；腾讯 SkillHub 是按需更新的可选渠道，不属于每次发版的必做项。
 > 2026-10-21 起停止 npm 插件包分发，发布无需 npm 账号或凭证。
 
-## 分发面全景（发版 = 三面同步）
+## 分发面全景（发版 = 三面同步；SkillHub 可选）
 
 | # | 分发面 | 载体 | 更新方式 | 是否自动 |
 |---|--------|------|----------|----------|
 | 1 | GitHub 仓与 Release | `main` + tag `vx.y.z` + Release 说明 | 精确推送分支 / tag，并创建 Release | 手动 |
 | 2 | skills 市场（`npx skills add fishzjp/qa-skills --skill '*'`） | GitHub 源，随 tag/release 可见 | 随 #1 自动获得 | ✅ |
 | 3 | 官网落地页 | GitHub Pages | push 中命中 `pages.yml` 的 paths（页面、分享图、字体、`llms.txt` 或 workflow）时触发 | 条件自动 |
+| 4（可选） | 腾讯 SkillHub（skillhub.cn） | 平台托管的 skill 条目（`@user_fa905b36/<单元名>`） | 生成发布副本后用 `skillhub publish` 逐单元发布，过平台审核 | 手动，按需 |
 
 官网发布后的收录验证与曝光跟踪见 [网站 SEO 维护](.github/website-seo.md)。
 
@@ -134,7 +135,7 @@ git push origin v0.7.0                         # 禁止 --tags：会重推全部
 
 - GitHub Release 页：贴 CHANGELOG 对应节原文，并附跨模型增益矩阵快照（README 对外承诺：快照按里程碑随 Release 附带；非里程碑小版本无新数据时，贴完整表格并标注"数据沿用 vX.Y.Z"或不贴并在 body 说明）
 - 官网：按 `.github/workflows/pages.yml` 的实际 paths 检查本次变更（含 `llms.txt`、字体与 workflow 本身）；命中时确认 pages workflow 部署成功，未命中且无需更新时登记理由
-- 腾讯 SkillHub（skillhub.cn）：该平台的发布规范要求**顶层** `slug` / `displayName` / `version` / `summary` / `license`，与本仓库遵循的 Agent Skills 规范互斥（官方校验器把顶层 `slug` 等判为 Unexpected fields）。仓库主树保持规范形态；更新该渠道时运行 `python3 scripts/build_skillhub.py --out /tmp/qa-skills-skillhub` 生成带平台字段的发布副本，对每个单元先 `skillhub publish <副本/单元> --dry-run` 再正式发布。实测要点（2026-12-01 发布 0.10.1）：①slug 按账号命名空间（`@user_fa905b36/<单元名>`），既有 11 个条目（skillId 172576 起）的 slug 就是单元目录名，默认值即可更新原条目，`--slug-prefix` 只在换账号或撞名时需要；②限频约每窗口 3 次发布，单元间隔 ≥75 秒、命中「请求过于频繁」等 150 秒再试；③CLI 用 `--cli-only --no-self-upgrade` 安装（先下载解包审阅，不 `curl | bash`）；④更新要过平台审核，搜索索引在通过前仍显示旧版本（发布后数分钟内部分条目即生效）。发布需要该平台账号的实名认证与 API Token（`skillhub login --key … --host https://api.skillhub.cn`，凭据只存本机，不入库）
+- 腾讯 SkillHub（skillhub.cn）：该平台的发布规范要求**顶层** `slug` / `displayName` / `version` / `summary` / `license`，与本仓库遵循的 Agent Skills 规范互斥（官方校验器把顶层 `slug` 等判为 Unexpected fields）。仓库主树保持规范形态；更新该渠道时运行 `python3 scripts/build_skillhub.py --out /tmp/qa-skills-skillhub` 生成带平台字段的发布副本，对每个单元先 `skillhub publish <副本/单元> --dry-run` 再正式发布。实测要点（2026-12-01 发布 0.10.1）：①slug 按账号命名空间（`@user_fa905b36/<单元名>`），既有 11 个条目（skillId 172576 起）的 slug 就是单元目录名，默认值即可更新原条目，`--slug-prefix` 只在换账号或撞名时需要；②限频约每窗口 3 次发布，单元间隔 ≥75 秒、命中「请求过于频繁」等 150 秒再试；③CLI 用 `--cli-only --no-self-upgrade` 安装（先下载解包审阅，不 `curl | bash`）；④更新要过平台审核，搜索索引在通过前仍显示旧版本（发布后数分钟内部分条目即生效）。发布需要该平台账号的实名认证与 API Token。**token 不要出现在命令行参数里**（会进 shell 历史与进程参数）：用 `read -rs SKILLHUB_TOKEN && export SKILLHUB_TOKEN` 读入环境变量即可发布，CLI 按 `--token` > `SKILLHUB_TOKEN` > `~/.skillhub/credentials.json` 的顺序取凭据；`skillhub login --key …` 只在一次性环境里用（它把 token 存进权限 600 的本机文件，但命令本身会留在历史里）。token 不入库、不进文档、不进日志
 
 ### §6 发布后自证
 
