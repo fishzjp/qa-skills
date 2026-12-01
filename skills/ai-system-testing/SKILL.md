@@ -3,7 +3,7 @@ name: ai-system-testing
 description: "Test AI features (LLM/prompt/agent/RAG): risk modeling, rubric design, tolerant assertions, judge calibration, prompt regression, injection testing. Not for: deterministic features, prompt writing. 测 AI 功能：非确定性风险建模、评测集与 rubric、容错断言、judge 校准、prompt 回归与注入面测试。不用于：传统功能、写 prompt、模型训练。"
 license: MIT
 metadata:
-  version: "0.10.1"
+  version: "0.10.2"
   display-name: "AI 系统测试"
   publisher: fishzjp/qa-skills
 ---

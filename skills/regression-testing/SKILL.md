@@ -3,7 +3,7 @@ name: regression-testing
 description: "After a code change (diff/fix/requirement change), decide what to regression-test: changed files → functions → features → cases traceability; outputs a ranked list. Not for: editing case files (test-case-writing), long-term strategy (test-strategy). 代码变更后判断回归哪些测试：沿改动分析链产出分级回归清单。不用于：用例增量修改、长期策略。"
 license: MIT
 metadata:
-  version: "0.10.1"
+  version: "0.10.2"
   display-name: "回归测试"
   publisher: fishzjp/qa-skills
 ---
@@ -120,7 +120,7 @@ git diff <base>...<head> -U3             # 逐文件读改动内容，定位改�
 - **流水线分层消费**：本清单的三级分级同时是流水线触发分层的依据——PR 冒烟跑 P0、夜间任务跑 P1 全量 + P2 抽样、发布卡点全量；headless 非交互运行时检查点降级/产物落盘/退出码语义见 `../core/pipeline-integration.md`（此时加载），回流后的批量失败进 `../core/triage.md`
 - 回归结果汇总进测试报告（`../core/report-template.md` §5 回归摘要）
 - **多失败先分流**：一轮回归失败 ≥3 条时，先按 `../core/triage.md` 四分类预归类——C 环境 / D 不稳定剔出本轮 Bug 同步口径（C 修复后受影响批次强制原样重跑），B 资产问题单列待办，剩余 A 类才进入下行状态同步
-- **回归结果同步 Bug 状态**：修复验证对应的 Bug 条目按结果更新——通过 → 已验证关闭；失败 → 已修复待验证（附失败证据；条目已处于该状态则**复验轮次 +1**，达 3 向用户提示升级裁决——换修复方向 / 转不予修复评审），字段口径见 `../core/report-template.md` §3（使用约定 6）
+- **回归结果同步 Bug 状态**：修复验证对应的 Bug 条目按结果更新——通过 → 已验证关闭；失败 → 已修复待验证（附失败证据；条目已处于该状态则**复验轮次 +1**，达 3 向用户提示升级裁决——换修复方向 / 转不予修复评审），字段口径见 `../core/report-template.md` §3（使用约定 6）。非"新建"的状态必须带依据：已验证关闭附验证依据（回归清单 / 用例编号）、已修复待验证填「复验轮次」、不予修复附裁决依据——`../core/scripts/bug_entry_check.py` E4 与机读摘要的 `report_meta_check.py` E6 会核验，没有依据的关闭等于没关；同步时注明回归运行的修订版本（commit），后到的旧修订结果不得覆盖新修订已写入的结论
 
 ## Common Mistakes
 

@@ -6,6 +6,7 @@
 automated-e2e-testing / test-reliability）。此前无任何脚本校验该块——写坏时人读内容照常、
 仓库侧无红灯，聚合侧才炸。本组用例钉住五类失败形态，全部正反例实测。
 """
+import re
 import sys
 import tempfile
 import unittest
@@ -162,6 +163,85 @@ class SourceRunAdhocTests(unittest.TestCase):
             block_end = text.rindex("```")
             text = text[:block_end] + extra + "\n" + text[block_end:]
         return rmc.check(text)
+
+
+class StatusReceiptAndExitCodeConsistencyTests(unittest.TestCase):
+    """E6 状态证据收据 / E7 退出码与分流表自洽。
+
+    约定三写明"退出码必须与分流表自洽……出现即按 3 处理"，使用约定 6 写明状态随回归结果同步——
+    此前两者都只有散文约定：A≥1 却报退出码 0、或 Bug 标"已验证关闭"却没有任何验证依据，脚本全部放行。
+    """
+
+    def _errors(self, block=GOOD):
+        return rmc.check(block)[0]
+
+    def _with_bug(self, bug_line):
+        return GOOD.replace("  - {id: BUG-001, severity: S1, status: 新建}", "  - {id: BUG-001, severity: S1, status: 新建}\n" + bug_line)
+
+    def test_new_status_needs_no_evidence(self):
+        self.assertEqual(self._errors(), [])
+
+    def test_closed_bug_without_verification_reference_is_error(self):
+        errors = self._errors(self._with_bug("  - {id: BUG-002, severity: S2, status: 已验证关闭}"))
+        self.assertTrue(any("E6 bug BUG-002" in e and "缺 verified_by" in e for e in errors), errors)
+
+    def test_closed_bug_with_verification_reference_passes(self):
+        self.assertEqual(self._errors(self._with_bug("  - {id: BUG-002, severity: S2, status: 已验证关闭, verified_by: 回归清单_20261201.md TC-07}")), [])
+
+    def test_fixed_awaiting_verification_needs_fix_ref(self):
+        errors = self._errors(self._with_bug("  - {id: BUG-003, severity: S1, status: 已修复待验证}"))
+        self.assertTrue(any("E6 bug BUG-003" in e and "缺 fix_ref" in e for e in errors), errors)
+        self.assertEqual(self._errors(self._with_bug("  - {id: BUG-003, severity: S1, status: 已修复待验证, fix_ref: PR #412}")), [])
+
+    def test_wontfix_needs_reason(self):
+        errors = self._errors(self._with_bug("  - {id: BUG-004, severity: S2, status: 不予修复}"))
+        self.assertTrue(any("缺 reason" in e for e in errors), errors)
+        self.assertEqual(self._errors(self._with_bug("  - {id: BUG-004, severity: S2, status: 不予修复, reason: 产品裁决影响面极小}")), [])
+
+    def test_empty_evidence_value_is_still_missing(self):
+        errors = self._errors(self._with_bug('  - {id: BUG-002, severity: S2, status: 已验证关闭, verified_by: ""}'))
+        self.assertTrue(any("缺 verified_by" in e for e in errors), errors)
+
+    def test_exit_code_zero_with_real_defects_is_error(self):
+        errors = self._errors(GOOD.replace("exit_code_hint: 1", "exit_code_hint: 0"))
+        self.assertTrue(any(e.startswith("E7") and "A≥1" in e for e in errors), errors)
+
+    def test_exit_code_one_without_a_class_is_error(self):
+        errors = self._errors(GOOD.replace("  A: 1", "  A: 0"))
+        self.assertTrue(any(e.startswith("E7") and "A=0" in e for e in errors), errors)
+
+    def test_consistent_pairs_pass(self):
+        self.assertEqual(self._errors(GOOD), [])                                   # A=1, exit 1
+        self.assertEqual(self._errors(GOOD.replace("  A: 1", "  A: 0").replace("exit_code_hint: 1", "exit_code_hint: 0")), [])
+
+    def test_no_triage_block_means_no_exit_code_cross_check(self):
+        no_triage = re.sub(r"triage_distribution:\n(?:  \w+: \d+\n)+", "", GOOD)
+        self.assertEqual(self._errors(no_triage), [])
+    def test_placeholder_evidence_is_rejected(self):
+        # 流式映射里裸 `}` 会截断值，带花括号的占位符只可能以引号形态出现
+        for junk in ("TODO", "TBD", "待补", "N/A", "-", '"{回归记录}"', "<回归记录>"):
+            errors = self._errors(self._with_bug(f"  - {{id: BUG-002, severity: S2, status: 已验证关闭, verified_by: {junk}}}"))
+            self.assertTrue(any("占位符" in e for e in errors), (junk, errors))
+
+    def test_similar_key_name_is_not_evidence(self):
+        errors = self._errors(self._with_bug("  - {id: BUG-002, severity: S2, status: 已验证关闭, x_verified_by: 回归清单 TC-07}"))
+        self.assertTrue(any("缺 verified_by" in e for e in errors), errors)
+
+    def test_malformed_a_count_is_error(self):
+        for bad in ("  A: ?", "  A: -1", ""):
+            block = GOOD.replace("  A: 1", bad) if bad else re.sub(r"(?m)^  A: 1\n", "", GOOD)
+            errors = self._errors(block)
+            self.assertTrue(any(e.startswith("E7") and "A 类计数" in e for e in errors), (bad, errors))
+
+    def test_a_class_with_exit_code_three_is_error(self):
+        errors = self._errors(GOOD.replace("exit_code_hint: 1", "exit_code_hint: 3"))
+        self.assertTrue(any("exit_code_hint=3" in e for e in errors), errors)
+
+    def test_exit_code_two_requires_c_majority_when_a_exists(self):
+        block = GOOD.replace("exit_code_hint: 1", "exit_code_hint: 2")          # A=1, C=0 → 不是环境主导
+        self.assertTrue(any("C 类未过半" in e for e in self._errors(block)), self._errors(block))
+        env = GOOD.replace("exit_code_hint: 1", "exit_code_hint: 2").replace("  A: 1", "  A: 1").replace("  C: 0", "  C: 9")
+        self.assertFalse(any("C 类未过半" in e for e in self._errors(env)), self._errors(env))
 
 
 if __name__ == "__main__":

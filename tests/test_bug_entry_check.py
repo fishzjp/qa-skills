@@ -148,5 +148,41 @@ class MultiRecordAndSeverityTests(unittest.TestCase):
         self.assertTrue(any(w.startswith("W5") for w in warnings), warnings)
 
 
+class StatusReceiptTests(unittest.TestCase):
+    """E4 状态证据收据：非"新建"的状态必须带依据（report-template §3 状态行口径）。"""
+
+    def _errors(self, status_line, extra=""):
+        block = GOOD.replace("- **状态**: 新建", status_line + extra)
+        return [e for e in bec.check(block)[0] if e.startswith("E4")]
+
+    def test_new_status_needs_nothing(self):
+        self.assertEqual(self._errors("- **状态**: 新建"), [])
+
+    def test_awaiting_verification_needs_round_count(self):
+        self.assertEqual(len(self._errors("- **状态**: 已修复待验证")), 1)
+        self.assertIn("复验轮次", self._errors("- **状态**: 已修复待验证")[0])
+        self.assertEqual(self._errors("- **状态**: 已修复待验证", "\n- **复验轮次**: 1"), [])
+
+    def test_verified_closed_needs_evidence_note(self):
+        errors = self._errors("- **状态**: 已验证关闭")
+        self.assertEqual(len(errors), 1)
+        self.assertIn("验证依据", errors[0])
+        self.assertEqual(self._errors("- **状态**: 已验证关闭（回归清单_20261201.md TC-07 通过）"), [])
+
+    def test_wontfix_needs_reason(self):
+        self.assertEqual(len(self._errors("- **状态**: 不予修复")), 1)
+        self.assertEqual(self._errors("- **状态**: 不予修复（产品裁决：影响面极小，下版处理）"), [])
+        self.assertEqual(self._errors("- **状态**: 不予修复——裁决依据见 2026-12-01 评审记录"), [])
+    def test_unknown_status_word_is_error(self):
+        errors = self._errors("- **状态**: 关闭")
+        self.assertEqual(len(errors), 1)
+        self.assertIn("不在 新建", errors[0])
+
+    def test_round_count_must_be_a_non_negative_integer(self):
+        for bad in ("-1", "1.5", "attempt 2", "两轮"):
+            self.assertEqual(len(self._errors("- **状态**: 已修复待验证", f"\n- **复验轮次**: {bad}")), 1, bad)
+        self.assertEqual(self._errors("- **状态**: 已修复待验证", "\n- **复验轮次**: 0"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

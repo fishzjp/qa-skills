@@ -95,7 +95,7 @@ Run the verifier from the same tag/commit used for installation. It checks all e
 
 ### 3. Provide input and start testing
 
-Try the [room-booking walkthrough](./examples/first-task/README.en.md) first: no running service is needed, and it includes a brief, stage requests and a review checklist.
+Try the [room-booking walkthrough](./examples/first-task/README.en.md) first: no running service is needed, and it includes a brief, stage requests and a review checklist. To see whether it finds real bugs first, try the [5-minute blind test](./examples/first-bug-hunt/README.en.md): the same small module contains planted defects — let the agent read the brief, write and run cases, report defects, then check the answer key.
 
 In the project under test, tell your agent:
 
@@ -111,10 +111,10 @@ Inputs can be text, a PRD, API documentation or existing cases. Code adds implem
 The full workflow pauses for clarification, execution strategy, bug classification and budget decisions. For one stage only, use a request from the table below.
 
 ### 4. Pin a version, upgrade or roll back (optional)
-The default command follows the GitHub source; it does not pin the latest Release. For repeatable installation, use a published Git tag (v0.10.1 in the example below; other versions are listed under [Releases](https://github.com/fishzjp/qa-skills/releases)):
+The default command follows the GitHub source; it does not pin the latest Release. For repeatable installation, use a published Git tag (v0.10.2 in the example below; other versions are listed under [Releases](https://github.com/fishzjp/qa-skills/releases)):
 
 ```bash
-git clone --branch v0.10.1 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
+git clone --branch v0.10.2 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
 cd qa-skills-stable
 ./install.sh --target ~/.agents/skills
 ```

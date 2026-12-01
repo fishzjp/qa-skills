@@ -3,7 +3,7 @@ name: automated-e2e-testing
 description: "Turn manual cases into Playwright E2E automation run in a browser: page objects, helpers, bug evidence, reports. Not for: API tests, exploratory sessions, bug root-cause. 将手动用例转为 Playwright E2E 自动化并真实执行；含写自动化前的业务熟悉踩点、Page Object/Helper、Bug 证据与报告条目。不用于：API 接口测试、独立探索会话（exploratory-testing）、Bug 根因。"
 license: MIT
 metadata:
-  version: "0.10.1"
+  version: "0.10.2"
   display-name: "E2E 自动化测试"
   publisher: fishzjp/qa-skills
 ---
@@ -96,6 +96,11 @@ metadata:
 2. **选择/新建 Page Object**：检查 `tests/pages/` 下是否已有对应 Page Object，优先复用
 3. **编写 spec**：使用 Page Object 封装所有页面交互。每条 test 收笔前过**断言三问**：① 前置里有"不应匹配/应被排除"的数据吗？断言覆盖了"不在"吗？② 被测步骤的触发方式与用例规格一致吗（不得为绕开不稳定换触发路径）？③ 失败时能区分"功能坏了"还是"环境没加载"吗？——判定与反例见工程约定第 15 节
 4. **运行验证**：`npx playwright test tests/{文件名}.spec.ts`；若报 `Executable doesn't exist ...ms-playwright...`（本机没装 Playwright 浏览器），**不要据此判"无法执行"**——按 `references/playwright-conventions.md` 第 11 节的临时 `channel: 'chrome'`/`'msedge'` 降级先跑通（临时配置不入交付物），**基线零通过禁交付**——首轮运行 0 条通过即视为流程认知错误（选择器/弹窗结构/等待假设与真实页面不符）：回工作流零针对性重踩核实，修订复跑至 ≥1 条通过后才可进入后续步骤，禁止交付基线零通过的规格
+5. **失败归因与修复纪律**：运行有失败时，每条失败先归因再动手——产品缺陷 / 测试缺陷（定位器、等待、测试数据）/ 环境，三类处置不同，不得混为一谈：
+   - **测试缺陷**：可以修定位器、等待与数据，**不得削弱断言**——放宽或删除断言、给用例加 `.skip` / `test.fail`、调大超时来换绿色，一律禁止。断言与用例预期不一致时先改用例预期并经用户确认（用例是需求侧事实，测试代码只是它的翻译）
+   - **产品缺陷**：保留这条失败测试（它是回归资产），按工作流二记 Bug 条目；不得为了让运行变绿而注释、跳过或删除它
+   - **环境**：按 flaky 定性流程处理（工程约定第 11 节），不记成产品缺陷
+   - **留痕**：修测试缺陷时保留原始失败输出、修订 diff 与重跑结果，写进执行分报告。宿主或工具（Playwright 的 Healer agent、`--update-snapshots` 等）自动改了测试时，交付前逐条 diff 复核断言是否被削弱——"自愈 = 测试变绿"是反模式，自愈的合法含义是"定位与等待适应页面，断言语义不变"
 
 脚手架、场景代码模板（CRUD / 表单提交 / 状态流转 / 多用户并发）、Page Object 规范与 spec 命名**此时加载 `references/playwright-conventions.md`**（第 1、5–7 节）。
 
@@ -198,6 +203,7 @@ Bug 发现 → 截图操作前 → 操作触发异常 → 截图操作后 → �
 | 每个 context 都走一遍登录页 | 执行时长翻倍、缓存认证态形同虚设 | 用 `createSession()` 复用 storageState，失效自动回退 UI 登录（工程约定第 10 节） |
 | 所有用例永久串行不敢并行 | 全量执行时长线性膨胀 | 独立性核对通过后渐进开启 `workers`（工程约定第 11 节） |
 | 手动用例信息不足仍硬造定位器与操作路径 | 幻觉自动化：断言全绿但没测到真实行为 | 先过 `../core/executability.md` 转换闸门 + 工作流零踩点核实页面结构 |
+| 失败后改断言 / 跳过用例 / 调大超时让它变绿 | 假绿：产品缺陷被测试代码的妥协掩盖 | 先归因（步骤 5）：修定位与等待可以，断言语义不得削弱；产品缺陷保留失败测试并记 Bug |
 
 ---
 

@@ -14,6 +14,9 @@
         （`### BUG-{序号}: …`）时各条自检，诊断句尾标注条目编号
     E2  严重程度为空、未用 S0/S1/S2、或定级位不唯一（`S2/P0` 这类把用例优先级写进定级）
     E3  根因分析未标 status: Inference / Verified（推断当事实是本 skill 头号红线）
+    E4  状态证据收据（report-template §3 状态行口径）：状态值须在封闭词表内；已修复待验证须填
+        非负整数的「复验轮次」；已验证关闭 / 不予修复须在状态值后附依据——关掉的 Bug 必须说得出
+        凭什么关的，"缺证据不得输出完整通过结论"
     W1  证据或根因分析里没有 E0–E4 证据等级
     W2  根因分析没有 `文件:行` 定位（只给现象不给分叉点）
     W3  修复建议写成完整补丁（≥3 行代码围栏 or 出现 def/class/函数体块）——越界替开发写代码
@@ -30,6 +33,7 @@ from pathlib import Path
 
 # 8 基础 + 5 扩展（report-template §3）
 BASE_FIELDS = ["严重程度", "状态", "发现方式", "复现步骤", "预期行为", "实际行为", "证据", "环境"]
+BUG_STATUSES = {"新建", "已修复待验证", "已验证关闭", "不予修复"}   # report-template §3 状态行的封闭词表
 EXT_FIELDS = ["根因分析", "影响范围", "Severity 依据", "修复建议", "回归建议"]
 REPORT_FIELDS = BASE_FIELDS + EXT_FIELDS
 
@@ -142,6 +146,26 @@ def _check_record(text):
         elif P_LEVEL_RE.search(sev) and not re.search(r"P[0-2]\s*是.*用例优先级|口径消歧|不混用", sev):
             warnings.append("W5 严重程度里同时出现 P 系字样——注意 S 系（缺陷）与 P 系（用例优先级）"
                             "是两套体系，混写易被误读")
+
+    # E4 状态证据收据：只看状态行的同一行值；依据 = 状态词之后的非标点文字（括注 / 破折号 / 冒号后）
+    status_field = _field_text(text, "状态")
+    if status_field is not None:
+        status = status_field.split("\n")[0].strip()
+        head = re.split(r"[（(—\n：:]", status, 1)[0].strip()
+        rest = status[len(head):] if status.startswith(head) else ""
+        has_note = bool(re.sub(r"[（）()—\-\s:：,，。/]", "", rest))
+        rounds = _field_text(text, "复验轮次")
+        rounds_value = rounds.split("\n")[0].strip() if rounds else ""
+        if head not in BUG_STATUSES:
+            errors.append(f"E4 状态值 '{head[:20]}' 不在 新建 / 已修复待验证 / 已验证关闭 / 不予修复——"
+                          "状态词是回归同步与聚合的键，自造写法会让 Bug 在流水线里失联")
+        elif head == "已修复待验证" and not re.fullmatch(r"\d+", rounds_value):
+            errors.append("E4 状态为已修复待验证但「复验轮次」缺失或不是非负整数（回归每失败一次 +1）——"
+                          "没有轮次分不清首次待验证与复验失败")
+        elif head == "不予修复" and not has_note:
+            errors.append("E4 状态为不予修复但未附依据（模板写法：不予修复（附依据））——裁决不修是重大裁量，须留痕")
+        elif head == "已验证关闭" and not has_note:
+            errors.append("E4 状态为已验证关闭但未附验证依据（回归清单 / 用例编号）——没有依据的关闭等于口头闭环")
 
     root = _field_text(text, "根因分析")
     if root is not None:

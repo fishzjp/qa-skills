@@ -95,7 +95,7 @@ python3 scripts/verify_install.py ~/.agents/skills
 
 ### 3. 提供输入，开始测试
 
-第一次使用可先走 [会议室预约练习](./examples/first-task/README.md)：无需运行环境，包含完整输入、阶段请求和人工验收清单。
+第一次使用可先走 [会议室预约练习](./examples/first-task/README.md)：无需运行环境，包含完整输入、阶段请求和人工验收清单。想先看它在真实代码上能不能找出 Bug？做 [5 分钟盲测](./examples/first-bug-hunt/README.md)：同一个小模块里埋了若干缺陷，让 Agent 读需求、写用例、跑用例、报缺陷，再对答案钥匙。
 
 在被测项目中对 Agent 说：
 
@@ -111,10 +111,10 @@ python3 scripts/verify_install.py ~/.agents/skills
 完整流程会在需求澄清、执行策略、Bug 定性与预算裁决处等待你确认。只需要一步时，直接使用下面对应的请求。
 
 ### 4. 固定版本、升级与回退（可选）
-默认命令跟随 GitHub 源，不等于锁定最新 Release。需要可重复安装时，使用已发布的 Git tag（下例为 v0.10.1，其余版本见 [Releases](https://github.com/fishzjp/qa-skills/releases)）：
+默认命令跟随 GitHub 源，不等于锁定最新 Release。需要可重复安装时，使用已发布的 Git tag（下例为 v0.10.2，其余版本见 [Releases](https://github.com/fishzjp/qa-skills/releases)）：
 
 ```bash
-git clone --branch v0.10.1 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
+git clone --branch v0.10.2 --depth 1 https://github.com/fishzjp/qa-skills.git qa-skills-stable
 cd qa-skills-stable
 ./install.sh --target ~/.agents/skills
 ```

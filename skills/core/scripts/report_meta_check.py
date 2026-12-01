@@ -20,6 +20,11 @@ automated-e2e-testing / test-reliability），而此前**没有任何脚本校�
     E4  计数自洽：summary 各值为非负整数；passed+failed+blocked > total 报错
     E5  bugs 段的条目：每条须含 id / severity（S0|S1|S2）/ status（新建|已修复待验证|已验证关闭|不予修复）；
         只扫 bugs: 段，机读块里的其他列表不按 bug 条目校验
+    E6  状态证据收据：status 不是"新建"的条目必须带对应依据字段——已验证关闭 → verified_by（回归通过
+        的记录）；已修复待验证 → fix_ref（修复的变更引用）；不予修复 → reason（裁决依据）。
+        "缺证据不得输出完整通过结论"的机读形态：关掉的 Bug 必须说得出凭什么关的
+    E7  退出码与分流表自洽（pipeline-integration 约定三原文）：exit_code_hint=1 但 triage_distribution
+        无 A 类，或 A≥1 却 exit_code_hint=0——此前只有散文约定，没有任何脚本检查
     W1  已执行数（passed+failed+blocked）< total——报告正文须说明未执行原因（§2 未执行列）
 
 退出码：0 = 无错误（告警不算失败）；1 = 有错误。
@@ -37,6 +42,12 @@ EXIT_CODES = {0, 1, 2, 3}
 TRIAGE_KEYS = {"A", "B1", "B2", "C", "D", "U"}
 SEVERITIES = {"S0", "S1", "S2"}
 BUG_STATUSES = {"新建", "已修复待验证", "已验证关闭", "不予修复"}
+# 状态 → 必带的依据字段（证据收据）；"新建"不需要
+BUG_STATUS_EVIDENCE = {
+    "已验证关闭": ("verified_by", "回归通过的记录（回归清单 / 报告路径 / 用例编号）"),
+    "已修复待验证": ("fix_ref", "修复的变更引用（commit / PR / 变更说明）"),
+    "不予修复": ("reason", "裁决依据"),
+}
 
 
 def find_meta_block(text):
@@ -179,7 +190,63 @@ def check(text):
             errors.append(f"E5 severity='{sev.group(1)}' 不在 S0/S1/S2（用例优先级 P 系不用于缺陷定级）")
         if st and st.group(1) not in BUG_STATUSES:
             errors.append(f"E5 status='{st.group(1)}' 不在 {sorted(BUG_STATUSES)}")
+        elif st and st.group(1) in BUG_STATUS_EVIDENCE:
+            field, what = BUG_STATUS_EVIDENCE[st.group(1)]
+            val = _flow_value(item, field)
+            if val is None:
+                bid = (re.search(r"id[ \t]*:[ \t]*([^,}}\s]+)", item) or [None, "?"])[1]
+                errors.append(f"E6 bug {bid} status='{st.group(1)}' 缺 {field}——{what}；"
+                              "没有依据的关闭 / 待验证 / 不予修复，聚合方无法区分真闭环与口头闭环")
+            elif _is_placeholder(val):
+                bid = (re.search(r"id[ \t]*:[ \t]*([^,}}\s]+)", item) or [None, "?"])[1]
+                errors.append(f"E6 bug {bid} 的 {field} 是占位符 {val!r}——{what}；依据须是可定位的记录")
+
+    # E7：约定三写明"退出码必须与分流表结论分布自洽……出现即按 3 处理"，此前没有脚本检查
+    if triage is not None and ec is not None and _int(ec) in EXIT_CODES:
+        a_count = _triage_count(triage, "A")
+        if a_count is None:
+            errors.append("E7 triage_distribution 缺 A 类计数或不是非负整数——退出码自洽检查需要它")
+        else:
+            counts = {k: (_triage_count(triage, k) or 0) for k in TRIAGE_KEYS}
+            code = _int(ec)
+            if code == 1 and a_count == 0:
+                errors.append("E7 exit_code_hint=1（存在 A 类真缺陷）但 triage_distribution 的 A=0——"
+                              "退出码须与分流表自洽（pipeline-integration 约定三）")
+            if a_count >= 1 and code == 0:
+                errors.append("E7 triage_distribution A≥1 却 exit_code_hint=0——有真缺陷不得报全部通过"
+                              "（约定三：出现即按 3 处理）")
+            if a_count >= 1 and code == 3:
+                errors.append("E7 triage_distribution A≥1 却 exit_code_hint=3——判定顺序 2 > 1 > 3 > 0："
+                              "有真缺陷应报 1（环境主导才报 2），不得降成流程债")
+            if a_count >= 1 and code == 2 and counts["C"] * 2 < sum(counts.values()):
+                errors.append("E7 exit_code_hint=2 但 C 类未过半（≥50% 失败同因才成立）且存在 A 类——"
+                              "应报 1 或补齐分流依据")
     return errors, warnings
+
+
+def _triage_count(triage, key):
+    """分流表某分类的计数；缺失或不是非负整数 → None。"""
+    m = re.search(rf"(?m)^[ \t]*{key}[ \t]*:[ \t]*(\S+)\s*$", triage)
+    if not m or not re.fullmatch(r"\d+", m.group(1)):
+        return None
+    return int(m.group(1))
+
+
+def _flow_value(item, field):
+    """流式映射 `{id: X, field: V, ...}` 里某键的值：键须独立成词（`verified_by` 不匹配 `x_verified_by`），
+    值到下一个逗号或右花括号为止；缺失返回 None。"""
+    # 引号里的值可以含逗号或右花括号（"PR #412"、"{占位}"），先按整段引号串取，再退回到裸值
+    m = re.search(rf"(?:^|{{|,)\s*{field}[ \t]*:[ \t]*(\"[^\"]*\"|'[^']*'|[^,}}]*)", item)
+    if not m:
+        return None
+    v = m.group(1).strip()
+    if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+        v = v[1:-1]
+    return v.strip() or None
+
+
+def _is_placeholder(v):
+    return bool(re.fullmatch(r"(?i)(?:tbd|todo|tbs|n/?a|待补|待定|暂无|无|\{.*\}|<.*>|-+|\?+|x+)", v.strip()))
 
 
 def main(argv=None):
