@@ -2,7 +2,10 @@
 """Skills 架构红线校验（CI 核心，也可本地跑）.
 
 对齐 CONTRIBUTING.md 的架构红线与提交前自检：
-  1. 每个 skill 目录的 SKILL.md frontmatter 含 name（与目录名一致）与 description（≤300 字符）
+  1. 每个 skill 目录的 SKILL.md frontmatter 含 name（与目录名一致）与 description（≤300 字符）；
+     顶层键只能是 Agent Skills 规范六键（name / description / license / compatibility /
+     metadata / allowed-tools），metadata 下 version / display-name / publisher 齐全
+     （publisher 是安装器归属指纹：官方 skills-ref 与 Claude 打包校验对多余顶层键直接报错）
   2. SKILL.md ≤ 500 行（L2 工作流红线）
   3. 每个 skill 必须有 "When NOT to Use" 段（反触发边界）
   4. core/ 为纯共享引用层：SKILL.md 仅作安装依赖单元，必须声明不独立触发
@@ -18,7 +21,7 @@
      中文产物名与代码块内示例不在校验范围
   6. 禁止跨 skill 引用：任何 skill 的文件不得引用兄弟 skill 目录内的文件——
      被多 skill 消费的方法/格式/规则一律下沉 core/（skill 自包含红线）
-  7. 各 SKILL.md frontmatter 的 version ↔ package.json version ↔ CHANGELOG 同名定版小节三处同步（机械防线）
+  7. 各 SKILL.md frontmatter metadata.version ↔ package.json version ↔ CHANGELOG 同名定版小节三处同步（机械防线）
   8. eval/harness/*.json 与 eval/golden/*/annotation.json 必须是合法 JSON
   9. 产品自包含：skills/ 内不得引用 eval/ 等本地评测链路路径（公开分发面 = skills 产品本体）
  10. 跟踪面白名单：git 跟踪的每个文件必须落在白名单内（根目录既有文件 + 产品目录前缀）——
@@ -49,6 +52,14 @@ MAX_DESC_CHARS = 300
 REF_PATTERN = re.compile(r"`((?:\.\./|references/|templates/|core/|scripts/)[\w./-]+\.(?:md|json|py|ya?ml))`")
 CORE_BARE_PATTERN = re.compile(r"`((?:\.\./)?(?:[\w-]+/)*[\w-]+\.(?:md|py))`")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
+# Agent Skills 规范（agentskills.io/specification）的顶层键是封闭集合：多出的键官方 skills-ref
+# 校验器与 Claude 打包校验直接报 Unexpected fields。2026-12-01 前每个 SKILL.md 都带为腾讯 SkillHub
+# 写入的 slug / displayName / version 三个非规范顶层键（官方校验 0/14 通过），现改为规范给的扩展点
+# metadata（字符串键 → 字符串值）；SkillHub 发布所需的顶层字段由 scripts/build_skillhub.py 在发布时生成。
+SPEC_TOP_LEVEL_KEYS = ("name", "description", "license", "compatibility", "metadata", "allowed-tools")
+METADATA_KEYS = ("version", "display-name", "publisher")
+PUBLISHER = "fishzjp/qa-skills"   # 归属指纹：install.sh / uninstall.sh / verify_install.py 同口径
+SEMVER_RE = re.compile(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?")
 # 「`references/x.md`（第 2–3 节：判定树 + 证据表）」形态的节号指针：目标反引号引用 +
 # 同行紧邻的第 N 节（含可选区间与可选关键词说明）。用于节号指针核对（check_section_pointers）。
 SEC_PTR_PATTERN = re.compile(
@@ -133,24 +144,88 @@ def check_frontmatter(text, dirname, errors):
     elif not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", dirname) or len(dirname) > 64:
         errors.append(f"{dirname}/SKILL.md: name '{dirname}' 不符合 Agent Skills 规范"
                       "（1–64 个小写字母 / 数字，单个连字符分隔、不首尾不连续）——宿主按此校验")
-    # 归属指纹：install.sh / uninstall.sh / verify_install.py 都以 frontmatter 的 `slug: <目录名>` 判定
-    # 「这个单元是不是本框架装的」。slug 缺失或改名后升级被拒（拒绝覆盖）、卸载不认领，
-    # 而校验器此前对 slug 毫无检查（2026-11-30 变异审计：改名与删除两例全部逃逸，
-    # 只有安装冒烟的重装步骤会在一条指向别处的报错之后兜住）
-    slug = re.search(r"^slug:\s*(.+)$", fm, re.M)
-    if not slug:
-        errors.append(f"{dirname}/SKILL.md: frontmatter 缺 slug——安装器归属指纹（应为 `slug: {dirname}`），"
-                      "缺失将导致升级被拒、卸载不认领")
-    elif slug.group(1).strip() != dirname:
-        errors.append(f"{dirname}/SKILL.md: slug '{slug.group(1).strip()}' 与目录名 '{dirname}' 不一致"
-                      "（安装器归属判定以此为准，漂移后升级 / 卸载会被拒）")
+    # 规范封闭键集：多出的顶层键在官方 skills-ref 校验器 / Claude 打包校验里是硬错误（不是警告），
+    # 而 Claude Code / skills CLI 本地装载时静默忽略——本地「能装上」不代表规范合法
+    extra_keys = sorted(set(fm_keys) - set(SPEC_TOP_LEVEL_KEYS))
+    if extra_keys:
+        errors.append(f"{dirname}/SKILL.md: frontmatter 顶层键 {extra_keys} 不在 Agent Skills 规范允许集合内"
+                      f"（{' / '.join(SPEC_TOP_LEVEL_KEYS)}）——官方 skills-ref 校验器与 Claude 打包校验直接报错，"
+                      "扩展信息写进 metadata")
+    license_ = _fm_scalar(fm, "license")
+    if license_ != "MIT":
+        errors.append(f"{dirname}/SKILL.md: frontmatter license 应为 MIT（与仓库 LICENSE 一致），当前 {license_!r}")
+    # 归属指纹：install.sh / uninstall.sh / verify_install.py 都以「name 与目录名一致 + metadata.publisher」
+    # 判定「这个单元是不是本框架装的」（兼容 ≤0.10.0 老安装的顶层 slug）。指纹缺失或漂移后升级被拒
+    # （拒绝覆盖）、卸载不认领，所以在这里钉死；metadata 本身是规范里唯一的扩展点
+    meta, meta_problems = _fm_metadata(fm)
+    for p in meta_problems:
+        errors.append(f"{dirname}/SKILL.md: frontmatter {p}")
+    if meta is None:
+        errors.append(f"{dirname}/SKILL.md: frontmatter 缺 metadata 映射——version / display-name / publisher "
+                      "写在 `metadata:` 下的两空格缩进行里（规范顶层只允许六键）")
+        meta = {}
+    unknown_meta = sorted(set(meta) - set(METADATA_KEYS))
+    if unknown_meta:
+        errors.append(f"{dirname}/SKILL.md: metadata 含未约定键 {unknown_meta}（允许：{' / '.join(METADATA_KEYS)}；"
+                      "新增须同步 install.sh / uninstall.sh / verify_install.py 与本门")
+    if meta.get("publisher") != PUBLISHER:
+        errors.append(f"{dirname}/SKILL.md: frontmatter 缺 metadata.publisher 或值不是 {PUBLISHER}——"
+                      "安装器归属指纹，缺失将导致升级被拒、卸载不认领")
+    if not (meta.get("display-name") or "").strip():
+        errors.append(f"{dirname}/SKILL.md: frontmatter 缺 metadata.display-name（skill 的中文展示名）")
+    version = (meta.get("version") or "").strip()
+    if not version:
+        errors.append(f"{dirname}/SKILL.md: frontmatter 缺 metadata.version（发版时与 package.json / CHANGELOG 同步）")
+    elif not SEMVER_RE.fullmatch(version):
+        errors.append(f"{dirname}/SKILL.md: metadata.version '{version}' 不是语义化版本号（如 0.10.1）")
+    if yaml is not None and isinstance(data, dict):
+        parsed_meta = data.get("metadata")
+        if not isinstance(parsed_meta, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in parsed_meta.items()):
+            errors.append(f"{dirname}/SKILL.md: frontmatter 经 YAML 解析后 metadata 不是字符串键值映射"
+                          "（规范要求 map[string]string；数字 / 嵌套值要加引号）")
+        elif parsed_meta != meta:
+            errors.append(f"{dirname}/SKILL.md: metadata 手写解析值与 YAML 解析值不一致（口径漂移）："
+                          f"{meta!r} vs {parsed_meta!r}")
     if not desc or len(desc.strip()) < 20:
         errors.append(f"{dirname}/SKILL.md: frontmatter 缺 description 或过短（需含触发词与反触发，≥20 字）")
     elif len(desc) > MAX_DESC_CHARS:
         errors.append(f"{dirname}/SKILL.md: description {len(desc)} 字符超过 {MAX_DESC_CHARS} 上限"
                       "（description 常驻每个会话上下文，机制细节移入正文 When to Use）")
-    ver = re.search(r"^version:\s*(.+)$", fm, re.M)
-    return ver.group(1).strip() if ver else None
+    return version or None
+
+
+def _fm_metadata(fm):
+    """手写解析 frontmatter 的 `metadata:` 映射：只认其后连续的两空格缩进「键: 值」行。
+
+    返回 (dict 或 None, 问题列表)；没有 metadata 键时 dict 为 None。值按 YAML 双引号 / 单引号 /
+    裸标量三种形态剥壳——有 PyYAML 时 check_frontmatter 会再做一次标准解析比对。
+    """
+    lines = fm.split("\n")
+    idx = next((n for n, l in enumerate(lines) if l.rstrip() == "metadata:"), None)
+    if idx is None:
+        return None, []
+    out, problems = {}, []
+    for l in lines[idx + 1:]:
+        if not l.strip():
+            continue
+        if not l.startswith(" "):
+            break   # 缩进结束 = 映射结束（遇到下一个顶级键）
+        m = re.fullmatch(r"[ \t]+([A-Za-z][\w-]*):[ \t]*(.*)", l)
+        if not m:
+            problems.append(f"metadata 行不是「缩进 + 键: 值」形态：{l.strip()!r}")
+            continue
+        k, v = m.group(1), m.group(2).strip()
+        if k in out:
+            problems.append(f"metadata 重复键 {k!r}（手写解析取首个、标准 YAML last-wins）")
+            continue
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+            try:
+                v = json.loads(v) if v[0] == '"' else v[1:-1]
+            except json.JSONDecodeError:
+                problems.append(f"metadata.{k} 的双引号值不是合法的转义字符串：{v}")
+                continue
+        out[k] = v
+    return out, problems
 
 
 def _fm_scalar(fm, key):
@@ -370,10 +445,10 @@ def check_versions(errors, versions):
     except (json.JSONDecodeError, KeyError) as e:
         errors.append(f"package.json: 无法读取版本号（{e}）")
         return
-    for name, v in versions:
-        if v != pkg_version:
-            errors.append(f"{name}/SKILL.md: frontmatter version '{v}' 与 package.json '{pkg_version}' 不一致"
-                          "（发版时三处同步：全部 SKILL.md / package.json / CHANGELOG）")
+        for name, v in versions:
+            if v != pkg_version:
+                errors.append(f"{name}/SKILL.md: frontmatter metadata.version '{v}' 与 package.json '{pkg_version}' 不一致"
+                              "（发版时三处同步：全部 SKILL.md / package.json / CHANGELOG）")
     changelog = REPO / "CHANGELOG.md"
     if not changelog.exists():
         errors.append("CHANGELOG.md: 缺失——版本一致性校验无法执行")

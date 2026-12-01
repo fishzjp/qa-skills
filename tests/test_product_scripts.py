@@ -846,33 +846,82 @@ class InstallDependencyNoteTests(unittest.TestCase):
 
 
 class InstallerFingerprintGateTests(unittest.TestCase):
-    """安装器归属指纹进校验器：frontmatter 的 `slug: <目录名>` 缺失或改名必须报错。
+    """归属指纹进校验器：frontmatter 的 name 与目录名一致 + `metadata.publisher: fishzjp/qa-skills`，
+    缺失或漂移必须报错；顶层键只能是 Agent Skills 规范六键。
 
-    install.sh / uninstall.sh / verify_install.py 都靠这一行判定「是不是本框架装的」——漂移后
-    升级被拒（拒绝覆盖）、卸载不认领，而校验器此前对 slug 毫无检查（2026-11-30 变异审计：
-    改名与删除两例全部逃逸）。name 另按 Agent Skills 规范校验字符集。
+    install.sh / uninstall.sh / verify_install.py 都靠这一指纹判定「是不是本框架装的」——漂移后
+    升级被拒（拒绝覆盖）、卸载不认领。2026-12-01 前指纹是非规范顶层键 slug / displayName / version
+    （v0.5.0 为腾讯 SkillHub 写入），官方 skills-ref 校验 0/14 通过；现按规范挪进 metadata，
+    SkillHub 所需顶层字段由 scripts/build_skillhub.py 发布时生成。name 另按规范校验字符集。
     """
+
+    GOOD_FM = ('name: alpha\ndescription: "Write or update cases. Not for: review."\nlicense: MIT\n'
+               'metadata:\n  version: "0.9.0"\n  display-name: "Alpha"\n  publisher: fishzjp/qa-skills')
 
     def _errors(self, fm_body, dirname="alpha"):
         errors = []
         validate_skills.check_frontmatter(f"---\n{fm_body}\n---\n正文", dirname, errors)
         return errors
 
-    GOOD_FM = "name: alpha\nslug: alpha\ndescription: \"Write or update cases. Not for: review.\"\nversion: 0.9.0"
+    def _without(self, needle):
+        return "\n".join(l for l in self.GOOD_FM.split("\n") if needle not in l)
 
-    def test_matching_slug_passes(self):
-        self.assertEqual(self._errors(self.GOOD_FM), [])
+    def test_complete_frontmatter_passes_and_returns_metadata_version(self):
+        errors = []
+        version = validate_skills.check_frontmatter(f"---\n{self.GOOD_FM}\n---\n正文", "alpha", errors)
+        self.assertEqual(errors, [])
+        self.assertEqual(version, "0.9.0")
 
-    def test_missing_slug_flagged(self):
-        errors = self._errors(self.GOOD_FM.replace("slug: alpha\n", ""))
-        self.assertTrue(any("缺 slug" in e and "升级被拒" in e for e in errors), errors)
+    def test_missing_publisher_flagged(self):
+        errors = self._errors(self._without("publisher"))
+        self.assertTrue(any("缺 metadata.publisher" in e and "升级被拒" in e for e in errors), errors)
 
-    def test_renamed_slug_flagged(self):
-        errors = self._errors(self.GOOD_FM.replace("slug: alpha", "slug: alpha-x"))
-        self.assertTrue(any("slug 'alpha-x'" in e and "与目录名" in e for e in errors), errors)
+    def test_foreign_publisher_flagged(self):
+        errors = self._errors(self.GOOD_FM.replace("publisher: fishzjp/qa-skills", "publisher: someone/else"))
+        self.assertTrue(any("publisher" in e and "升级被拒" in e for e in errors), errors)
+
+    def test_legacy_top_level_keys_flagged_as_non_spec(self):
+        """≤0.10.0 的形态（顶层 slug / displayName / version）必须被拒——官方 skills-ref 校验器报 Unexpected fields。"""
+        legacy = "name: alpha\nslug: alpha\ndisplayName: Alpha\nversion: 0.9.0\ndescription: \"Write or update cases. Not for: review.\""
+        errors = self._errors(legacy)
+        self.assertTrue(any("顶层键 ['displayName', 'slug', 'version']" in e and "Agent Skills 规范" in e for e in errors), errors)
+        self.assertTrue(any("缺 metadata" in e for e in errors), errors)
+
+    def test_single_extra_top_level_key_flagged(self):
+        errors = self._errors(self.GOOD_FM + "\nslug: alpha")
+        self.assertTrue(any("顶层键 ['slug']" in e for e in errors), errors)
+        self.assertEqual(len(errors), 1, errors)
+
+    def test_license_required_and_must_match_repo(self):
+        self.assertTrue(any("license 应为 MIT" in e for e in self._errors(self._without("license: MIT"))), "missing license not flagged")
+        errors = self._errors(self.GOOD_FM.replace("license: MIT", "license: Apache-2.0"))
+        self.assertTrue(any("license 应为 MIT" in e for e in errors), errors)
+
+    def test_display_name_required(self):
+        errors = self._errors(self._without("display-name"))
+        self.assertTrue(any("缺 metadata.display-name" in e for e in errors), errors)
+
+    def test_version_must_be_semver_string(self):
+        for bad in ('"0.9"', "0.9", '"v0.9.0"'):
+            errors = self._errors(self.GOOD_FM.replace('version: "0.9.0"', f"version: {bad}"))
+            self.assertTrue(any("metadata.version" in e for e in errors), (bad, errors))
+
+    def test_unknown_metadata_key_flagged(self):
+        errors = self._errors(self.GOOD_FM + "\n  color: blue")
+        self.assertTrue(any("未约定键 ['color']" in e for e in errors), errors)
+
+    def test_metadata_line_shape_enforced(self):
+        errors = self._errors(self.GOOD_FM + "\n  publisher has no colon")
+        self.assertTrue(any("metadata 行不是" in e for e in errors), errors)
+
+    def test_publisher_outside_metadata_is_not_a_fingerprint(self):
+        """publisher 写在顶层既非规范键、也不算指纹（install.sh 只认 metadata 下两空格缩进行）。"""
+        errors = self._errors(self.GOOD_FM.replace("  publisher: fishzjp/qa-skills", "publisher: fishzjp/qa-skills"))
+        self.assertTrue(any("顶层键 ['publisher']" in e for e in errors), errors)
+        self.assertTrue(any("缺 metadata.publisher" in e for e in errors), errors)
 
     def test_name_charset_enforced(self):
-        fm = self.GOOD_FM.replace("name: alpha", "name: Bad_Name").replace("slug: alpha", "slug: Bad_Name")
+        fm = self.GOOD_FM.replace("name: alpha", "name: Bad_Name")
         errors = self._errors(fm, "Bad_Name")
         self.assertTrue(any("Agent Skills 规范" in e for e in errors), errors)
 
@@ -890,7 +939,8 @@ class FrontmatterYamlGateTests(unittest.TestCase):
         self.errors = []
 
     def _check(self, description_line):
-        fm = f"name: alpha\nslug: alpha\nversion: 0.8.1\n{description_line}\n"
+        fm = ('name: alpha\nlicense: MIT\nmetadata:\n  version: "0.8.1"\n  display-name: "Alpha"\n'
+              f'  publisher: fishzjp/qa-skills\n{description_line}\n')
         return validate_skills.check_frontmatter(f"---\n{fm}---\n正文", "alpha", self.errors)
 
     def test_plain_scalar_with_colon_space_fails(self):
@@ -994,12 +1044,12 @@ class FrontmatterDuplicateKeyTests(unittest.TestCase):
         return validate_skills.check_frontmatter(f"---\n{fm_body}\n---\n正文", "alpha", self.errors)
 
     def test_duplicate_name_key_flagged(self):
-        self._check("name: alpha\nname: evil-twin\nversion: 0.9.0\n"
+        self._check("name: alpha\nname: evil-twin\n"
                     'description: "足够长的描述文字在这里凑够二十个字符以上"')
         self.assertTrue(any("重复键" in e and "name" in e for e in self.errors), self.errors)
 
     def test_unique_keys_pass(self):
-        self._check("name: alpha\nversion: 0.9.0\n"
+        self._check("name: alpha\n"
                     'description: "足够长的描述文字在这里凑够二十个字符以上"')
         self.assertFalse(any("重复键" in e for e in self.errors), self.errors)
 

@@ -1,0 +1,17 @@
+{
+  "_comment": "腾讯 SkillHub 发布副本的中文简介（scripts/build_skillhub.py 默认读取；skillhub.cn 的 summary 字段）。主树 SKILL.md 的 description 是双语 / 英文触发文案，直接当简介不合适。",
+  "qa": "端到端 QA 流水线编排：从需求澄清到测试报告，带人工检查点，可断点续跑。",
+  "requirement-analysis": "需求建模与澄清：把 PRD / Issue 整理成可测的需求模型，暴露歧义与矛盾。",
+  "test-strategy": "证据驱动的测试策略：风险地图 + 十轴测试类型范围与深度预算。",
+  "test-case-writing": "编写可执行的测试用例（markmap + 机器可读 Schema），代码模式自带验证纪律。",
+  "test-case-review": "独立审查用例的覆盖与可执行性，产出审查记录与修订建议。",
+  "automated-e2e-testing": "Playwright Web 自动化与执行证据，含等待策略与本机无浏览器时的降级路径。",
+  "api-testing": "从 OpenAPI / 用例 Schema 生成可运行的 API 测试脚本，参数、边界、鉴权、幂等、并发。",
+  "exploratory-testing": "文档不全时的章程驱动探索测试，产出探索笔记与风险清单。",
+  "bug-analysis": "已确认 Bug 的根因与影响范围分析，产出 13 字段 Bug 条目。",
+  "regression-testing": "从代码变更推导回归范围与字段级过滤，产出三级回归清单。",
+  "test-reliability": "flaky 证据治理、隔离 / 重试策略裁决与套件健康度报告。",
+  "qa-memory": "项目内 .qa/ 知识库：跨会话沉淀环境怪癖、缺陷模式与契约事实，自带校验。",
+  "ai-system-testing": "AI 功能测试：不确定性风险模型、评测集与 rubric、容错断言、judge 校准与注入面。",
+  "core": "共享知识库：测试原则、方法、模板与确定性校验脚本，被全部 skill 引用，不独立触发。"
+}

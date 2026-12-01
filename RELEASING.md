@@ -43,7 +43,7 @@ dsh 用户与其他宿主统一从 GitHub 安装：`./install.sh --target ~/.dsh
   - 破坏性重构以 minor 位承载并在 CHANGELOG 显式标注（0.x 社区惯例）
 - **tag 一律带前缀 `vx.y.z`**：install.sh 写出的 `qa-skills.VERSION` 经 `git describe --tags` 读取，裸数字会破坏安装溯源
 - **CHANGELOG 工作法**：平时向 `[Unreleased]` 段累积条目；定版时改名 `[x.y.z] - YYYY-MM-DD`（保留各条目原始完成日期于正文）
-- **版本三处同步由 validate_skills.py 规则 7 机械强制**（校验器自身的规则编号，非 CONTRIBUTING 架构红线表）：全部 `skills/*/SKILL.md` frontmatter `version:` ↔ `package.json` `version` ↔ CHANGELOG 存在同名小节
+- **版本三处同步由 validate_skills.py 规则 7 机械强制**（校验器自身的规则编号，非 CONTRIBUTING 架构红线表）：全部 `skills/*/SKILL.md` frontmatter `metadata.version`（带引号的字符串）↔ `package.json` `version` ↔ CHANGELOG 存在同名小节。frontmatter 顶层键只能是 Agent Skills 规范六键（`name` / `description` / `license` / `compatibility` / `metadata` / `allowed-tools`），扩展信息一律写进 `metadata`——官方 skills-ref 校验器对多余顶层键直接报错（CI 有独立 job 用官方实现对照）
 
 ## 分级发版门
 
@@ -134,6 +134,7 @@ git push origin v0.7.0                         # 禁止 --tags：会重推全部
 
 - GitHub Release 页：贴 CHANGELOG 对应节原文，并附跨模型增益矩阵快照（README 对外承诺：快照按里程碑随 Release 附带；非里程碑小版本无新数据时，贴完整表格并标注"数据沿用 vX.Y.Z"或不贴并在 body 说明）
 - 官网：按 `.github/workflows/pages.yml` 的实际 paths 检查本次变更（含 `llms.txt`、字体与 workflow 本身）；命中时确认 pages workflow 部署成功，未命中且无需更新时登记理由
+- 腾讯 SkillHub（skillhub.cn，v0.5.0 起有 11 个单元的既有上架）：该平台的发布规范要求**顶层** `slug` / `displayName` / `version` / `summary` / `license`，与本仓库遵循的 Agent Skills 规范互斥（官方校验器把顶层 `slug` 等判为 Unexpected fields）。仓库主树保持规范形态；需要更新 SkillHub 时运行 `python3 scripts/build_skillhub.py --out /tmp/qa-skills-skillhub` 生成带平台字段的发布副本，再对副本执行 `skillhub publish <单元目录> --dry-run` 预检与发布。slug 默认取单元目录名（延续既有上架的标识），新上架用 `--slug-prefix` 保证全网唯一；发布需要该平台账号的实名认证与 API Token
 
 ### §6 发布后自证
 

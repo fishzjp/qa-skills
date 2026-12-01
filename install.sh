@@ -33,14 +33,21 @@ done
 }
 SRC_ROOT="$REPO_ROOT/skills"
 
-# 归属指纹只认 frontmatter（文件首对 --- 之间）里的 slug 行，与 verify_install.py 同口径。
-# 此前对整个 SKILL.md 做 grep：第三方 skill 的正文恰好有一行 `slug: qa`，就会被当成本框架单元——
-# 升级时被整体替换，用户的补充文件随之删除（2026-11-30 工程审计实测）
-frontmatter_slug() {  # $1=单元目录名  $2=SKILL.md 路径
-  awk -v want="slug: $1" '
+# 归属指纹只认 frontmatter（文件首对 --- 之间），与 uninstall.sh / verify_install.py 同口径：
+#   新形态（0.10.1 起）：name 与目录名一致 + metadata 下两空格缩进的 publisher: fishzjp/qa-skills
+#   老形态（≤0.10.0 的安装）：顶层 `slug: <目录名>`
+# 不能只认 name：第三方同名 skill（name 恰好也叫 qa）没有 publisher 行，不能被当成本框架单元整体替换
+# （此前对整个 SKILL.md 做 grep 的版本就这样吞掉过正文含 `slug: qa` 的第三方目录，2026-11-30 实测）
+frontmatter_owns() {  # $1=单元目录名  $2=SKILL.md 路径
+  awk -v name="name: $1" -v publisher="  publisher: fishzjp/qa-skills" -v legacy="slug: $1" '
     NR == 1 { if ($0 != "---") exit 1; fm = 1; next }
     fm && $0 == "---" { exit 1 }
-    fm && $0 == want { ok = 1; exit }
+    fm && $0 == legacy { ok = 1; exit }
+    fm && $0 == name { named = 1 }
+    fm && $0 == "metadata:" { meta = 1; next }
+    fm && meta && $0 == publisher { published = 1 }
+    fm && meta && !/^ / { meta = 0 }
+    fm && named && published { ok = 1; exit }
     END { exit !ok }' "$2" 2>/dev/null
 }
 
@@ -48,7 +55,7 @@ frontmatter_slug() {  # $1=单元目录名  $2=SKILL.md 路径
 # ~/.agents/skills 是多 Agent 共享目录，不能无声吞掉其他框架或用户自己的同名目录。
 # 判据与 uninstall.sh 对齐：软链精确指向本仓库；core 靠特有文件指纹（通用名两件 +
 # 框架独创命名二选一，双重大幅降低与第三方同名目录碰撞概率）；
-# 其余 skill 要求 SKILL.md 且 frontmatter 的 slug 与目录名一致（本框架特有字段）
+# 其余 skill 要求 SKILL.md 且归属指纹成立（name 与目录名一致 + metadata.publisher，或老安装的 slug 行）
 owns_unit() {
   local d="$1" dst="$TARGET/$1"
   if [ -L "$dst" ]; then
@@ -57,7 +64,7 @@ owns_unit() {
     [ -f "$dst/evidence.md" ] && [ -f "$dst/report-template.md" ] \
       && { [ -f "$dst/test-type-matrix.md" ] || [ -f "$dst/clarify-pattern.md" ]; }
   else
-    [ -f "$dst/SKILL.md" ] && frontmatter_slug "$d" "$dst/SKILL.md"
+    [ -f "$dst/SKILL.md" ] && frontmatter_owns "$d" "$dst/SKILL.md"
   fi
 }
 
