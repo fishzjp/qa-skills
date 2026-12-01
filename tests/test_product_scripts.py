@@ -517,6 +517,34 @@ class BenchmarkRunTypeRoutingContentTests(unittest.TestCase):
                 "- **影响范围**: 无\n- **Severity 依据**: 体验问题\n- **修复建议**: 减一\n- **回归建议**: TC-01-07\n")
         self.assertEqual(br.detect_type(text, "bug-import-offbyone__on__s0.md"), "bug_entry")
 
+    def test_python_comment_inside_closed_fence_is_not_a_cases_heading(self):
+        """pytest 产物里的注释「# 以下测试用例…」曾被当成标题，整份脚本被送进 case_lint 报 E0（2026-12-01 发版对照实测）。"""
+        text = ("# conftest.py\n```python\nimport pytest\n\n# 以下测试用例将直接使用 client fixture。\n"
+                "def test_coupon_create(client):\n    assert client\n```\n")
+        self.assertEqual(br.detect_type(text, "api-openapi-coupon__fix__s0.md"), "unknown")
+
+    def test_cases_heading_after_a_closed_fence_still_routes(self):
+        text = "```python\n# 测试用例注释\ndef test_x(): pass\n```\n\n## 优惠券测试用例\n- 步骤：进入页面\n"
+        self.assertEqual(br.detect_type(text, "tcw-coupon-prd__off__s7.md"), "cases")
+
+    def test_unclosed_fence_keeps_following_headings_in_scan(self):
+        """围栏没闭合时保持原有行为：其后的标题照旧参与判定，不静默判 unknown。"""
+        text = "```python\n# 以下测试用例\ndef test_x(): pass\n\n## 优惠券测试用例\n- 步骤：进入页面\n"
+        self.assertEqual(br.detect_type(text, "tcw-coupon-prd__off__s7.md"), "cases")
+
+    def test_heading_anchored_types_ignore_closed_fences_but_keep_yaml_evidence(self):
+        for type_name, fenced in (("explore", "```md\n# 探索笔记\n```\n\n正文"), ("plan", "```md\n# 流水线执行方案\n```\n\n正文")):
+            self.assertEqual(br.detect_type(fenced, "x__on__s0.md"), "unknown", type_name)
+            self.assertEqual(br.detect_type(fenced.replace("```md\n", "").replace("\n```", ""), "x__on__s0.md"), type_name)
+        # 策略 / 移交包的证据本来就在 yaml 围栏里，必须照旧识别
+        self.assertEqual(br.detect_type("```yaml\ntype_scope:\n  functional: full\n```\n", "x__on__s0.md"), "strategy")
+        self.assertEqual(br.detect_type("```yaml\naxis: performance\n```\n", "x__on__s0.md"), "handoff")
+
+    def test_tilde_fence_and_longer_backtick_runs_are_handled(self):
+        text = "~~~python\n# 测试用例：注释\ndef test_x(): pass\n~~~\n正文\n````\n# 测试用例：注释\n````\n正文\n"
+        self.assertEqual(br.detect_type(text, "x__on__s0.md"), "unknown")
+        self.assertEqual(br.detect_type("````\n# 注释\n```\n# 测试用例：仍在围栏内（闭栏须不短于开栏）\n````\n", "x__on__s0.md"), "unknown")
+
 
 # 风险覆盖门禁（V4-终态留痕）曾对 risk-model.md §4 权威 Risk Map 格式整块失效：
 # id 与 level 分行书写时逐行启发式提取为空 → 门禁静默放行（全绿通过）。

@@ -86,6 +86,32 @@ TYPE_PATTERNS = [
     ("bug_entry",  r"BUG-\d+[\s\S]{0,400}严重程度|严重程度[\s\S]{0,400}BUG-\d+|根因分析[\s\S]{0,1500}严重程度", 0),
 ]
 
+# 标题锚只在**已闭合**的代码围栏外算标题：围栏里的 `#` 行是代码注释。pytest 产物里的
+# 「# 以下测试用例将直接使用 client fixture」曾被当成「…测试用例」标题，整份脚本被送进 case_lint 报 E0。
+# 未闭合围栏的后续正文照旧参与判定——产物结构坏时保持原有行为，不因围栏没写完而静默判 unknown。
+FENCE_LINE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
+HEADING_ANCHORED_TYPES = frozenset({"plan", "explore"})   # 纯标题锚的类型；复合锚（含正文词）仍看全文
+
+
+def _without_closed_fences(text):
+    """剔除已闭合代码围栏后的文本（围栏行与围栏内容都去掉）。"""
+    out, lines, i = [], text.split("\n"), 0
+    while i < len(lines):
+        m = FENCE_LINE_RE.match(lines[i])
+        if not m:
+            out.append(lines[i]); i += 1; continue
+        run = m.group(1)
+        close = re.compile(r"^\s{0,3}" + re.escape(run[0]) + "{" + str(len(run)) + r",}\s*$")
+        j = i + 1
+        while j < len(lines) and not close.match(lines[j]):
+            j += 1
+        if j < len(lines):
+            i = j + 1                      # 找到闭栏：整块剔除
+        else:
+            out.append(lines[i]); i += 1  # 未闭合：围栏行与其后正文原样保留
+    return "\n".join(out)
+
+
 def detect_type(text, name=""):
     """产物类型识别：文件名约定优先，内容特征回退。"""
     if name:
@@ -94,12 +120,13 @@ def detect_type(text, name=""):
                 return type_name
         if NON_ARTIFACT_NAME_RE.match(name):
             return "unknown"
+    prose = _without_closed_fences(text)
     for type_name, pat, flags in TYPE_PATTERNS:
         if flags:
-            if re.search(pat, text, flags):
+            if re.search(pat, prose if type_name in HEADING_ANCHORED_TYPES else text, flags):
                 return type_name
         elif type_name == "cases":
-            if re.search(CASES_ENTRY_RE, text) or re.search(CASES_HEADING_RE, text):
+            if re.search(CASES_ENTRY_RE, text) or re.search(CASES_HEADING_RE, prose):
                 return type_name
         elif re.search(pat, text):
             return type_name
