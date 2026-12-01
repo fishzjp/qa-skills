@@ -119,7 +119,7 @@ open_items: {§6 未闭环条数}
 bugs:                          # ← §3 Bug 清单一行一条（id / severity / status）；非"新建"的状态带依据字段
   - {id: BUG-001, severity: S1, status: 新建}
   - {id: BUG-002, severity: S2, status: 已验证关闭, verified_by: 回归清单_20261201.md TC-07}
-  - {id: BUG-003, severity: S1, status: 已修复待验证, fix_ref: PR #412}
+  - {id: BUG-003, severity: S1, status: 已修复待验证, fix_ref: "PR #412"}   # 含 # 的值要加引号，否则 YAML 把它当注释
   # 已验证关闭 → verified_by（回归通过的记录）；已修复待验证 → fix_ref（commit / PR）；不予修复 → reason（裁决依据）
 ```
 

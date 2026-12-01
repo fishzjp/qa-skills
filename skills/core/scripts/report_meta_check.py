@@ -192,28 +192,61 @@ def check(text):
             errors.append(f"E5 status='{st.group(1)}' 不在 {sorted(BUG_STATUSES)}")
         elif st and st.group(1) in BUG_STATUS_EVIDENCE:
             field, what = BUG_STATUS_EVIDENCE[st.group(1)]
-            val = re.search(rf"{field}[ \t]*:[ \t]*([^,}}]+)", item)
-            if not val or not val.group(1).strip().strip("\"'"):
+            val = _flow_value(item, field)
+            if val is None:
                 bid = (re.search(r"id[ \t]*:[ \t]*([^,}}\s]+)", item) or [None, "?"])[1]
                 errors.append(f"E6 bug {bid} status='{st.group(1)}' 缺 {field}——{what}；"
                               "没有依据的关闭 / 待验证 / 不予修复，聚合方无法区分真闭环与口头闭环")
+            elif _is_placeholder(val):
+                bid = (re.search(r"id[ \t]*:[ \t]*([^,}}\s]+)", item) or [None, "?"])[1]
+                errors.append(f"E6 bug {bid} 的 {field} 是占位符 {val!r}——{what}；依据须是可定位的记录")
 
     # E7：约定三写明"退出码必须与分流表结论分布自洽……出现即按 3 处理"，此前没有脚本检查
     if triage is not None and ec is not None and _int(ec) in EXIT_CODES:
         a_count = _triage_count(triage, "A")
-        if a_count is not None:
-            if _int(ec) == 1 and a_count == 0:
+        if a_count is None:
+            errors.append("E7 triage_distribution 缺 A 类计数或不是非负整数——退出码自洽检查需要它")
+        else:
+            counts = {k: (_triage_count(triage, k) or 0) for k in TRIAGE_KEYS}
+            code = _int(ec)
+            if code == 1 and a_count == 0:
                 errors.append("E7 exit_code_hint=1（存在 A 类真缺陷）但 triage_distribution 的 A=0——"
                               "退出码须与分流表自洽（pipeline-integration 约定三）")
-            if a_count >= 1 and _int(ec) == 0:
+            if a_count >= 1 and code == 0:
                 errors.append("E7 triage_distribution A≥1 却 exit_code_hint=0——有真缺陷不得报全部通过"
                               "（约定三：出现即按 3 处理）")
+            if a_count >= 1 and code == 3:
+                errors.append("E7 triage_distribution A≥1 却 exit_code_hint=3——判定顺序 2 > 1 > 3 > 0："
+                              "有真缺陷应报 1（环境主导才报 2），不得降成流程债")
+            if a_count >= 1 and code == 2 and counts["C"] * 2 < sum(counts.values()):
+                errors.append("E7 exit_code_hint=2 但 C 类未过半（≥50% 失败同因才成立）且存在 A 类——"
+                              "应报 1 或补齐分流依据")
     return errors, warnings
 
 
 def _triage_count(triage, key):
-    m = re.search(rf"(?m)^[ \t]*{key}[ \t]*:[ \t]*(\S+)", triage)
-    return _int(m.group(1)) if m else None
+    """分流表某分类的计数；缺失或不是非负整数 → None。"""
+    m = re.search(rf"(?m)^[ \t]*{key}[ \t]*:[ \t]*(\S+)\s*$", triage)
+    if not m or not re.fullmatch(r"\d+", m.group(1)):
+        return None
+    return int(m.group(1))
+
+
+def _flow_value(item, field):
+    """流式映射 `{id: X, field: V, ...}` 里某键的值：键须独立成词（`verified_by` 不匹配 `x_verified_by`），
+    值到下一个逗号或右花括号为止；缺失返回 None。"""
+    # 引号里的值可以含逗号或右花括号（"PR #412"、"{占位}"），先按整段引号串取，再退回到裸值
+    m = re.search(rf"(?:^|{{|,)\s*{field}[ \t]*:[ \t]*(\"[^\"]*\"|'[^']*'|[^,}}]*)", item)
+    if not m:
+        return None
+    v = m.group(1).strip()
+    if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+        v = v[1:-1]
+    return v.strip() or None
+
+
+def _is_placeholder(v):
+    return bool(re.fullmatch(r"(?i)(?:tbd|todo|tbs|n/?a|待补|待定|暂无|无|\{.*\}|<.*>|-+|\?+|x+)", v.strip()))
 
 
 def main(argv=None):

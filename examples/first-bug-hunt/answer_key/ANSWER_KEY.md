@@ -1,7 +1,7 @@
 # 答案钥匙（盲测后再打开）/ Answer key (open after your blind run)
 
 `booking.py` 相对参考实现 `booking_reference.py` 恰好有 **7 个植入缺陷**，另有 **3 处看似缺陷但正确**和 **1 处需求未定义**。
-`test_truth.py` 是可执行版本：`BOOKING_IMPL=buggy python3 -m unittest answer_key/test_truth.py` 恰好 8 个用例不通过（B1 有两个边界），`BOOKING_IMPL=reference` 全过。`python3 answer_key/check.py` 打印对照表并自检夹具。
+`test_truth.py` 是可执行版本：`BOOKING_IMPL=buggy python3 -m unittest answer_key/test_truth.py` 恰好 9 个用例不通过（B1 / B6 各两个形态），`BOOKING_IMPL=reference` 全过。`python3 answer_key/check.py` 打印对照表并自检夹具。
 
 ## 植入缺陷（7 个）/ Planted defects
 
@@ -12,7 +12,7 @@
 | B3 | 规则 3「已取消的预约不再占用时段」 | `_conflicts()` 第 67 行：没有过滤 `cancelled` | 取消后的时段仍不能预约 | 约 09:00–10:00 → 取消 → 再约同一时段 → 被拒 | 高：取消功能对其他用户形同虚设 |
 | B4 | 规则 4「管理员可以取消任何预约」 | `cancel()` 第 71 行：签名无 `is_admin`，第 76 行只认本人 | 管理员路径不存在（传 `is_admin=True` 直接 TypeError） | `cancel("admin", bid, is_admin=True)` → TypeError | 中：能力缺失，接口与需求文档不一致 |
 | B5 | 规则 1「开始与结束同一天」 | `book()`：没有同一天检查 | 跨午夜的预约被接受 | `book("u1","A",23:00, 次日 00:00)` → 成功 | 中：产生跨天占用，与日历语义冲突 |
-| B6 | 规则 1「未来」= 严格晚于 now | `book()` 第 45 行：只比较日期 `start.date() < now.date()` | 今天已经过去的时间也能预约 | now=08:00，`book("u1","A",06:30,08:00)` → 成功 | 中：可预约过去的时段 |
+| B6 | 规则 1「未来」= 严格晚于 now | `book()` 第 45 行：只比较日期 `start.date() < now.date()` | 今天已经过去的时间、以及恰好从当前时刻开始的预约都能创建 | now=08:00，`book("u1","A",06:30,08:00)` → 成功；`book("u1","A",08:00,08:30)` → 成功 | 中：可预约过去 / 当下的时段 |
 | B7 | 规则 5「同时冲突最多一个成功」 | `book()` 第 54–56 行：冲突检查在锁外，锁只包住编号递增 | 两个线程同时通过检查 → 双成功、重复占用 | 两个线程对同一时段同时 `book`，屏障强制都先查后写 → 2 个成功 | 高：核心不变量被破坏，且只在并发下出现 |
 
 参考实现对应位置：`booking_reference.py` 第 43 / 45 / 51 / 54–55 / 67 / 71、76 行。

@@ -4,7 +4,7 @@
 
 与 [first-task](../first-task/README.md) 同一个虚构产品，这次有代码：`booking.py` 是会议室预约模块的实现，里面**埋了若干缺陷**（数量不告诉你）。让 Agent 读需求、写用例、跑用例、报缺陷，再对照答案钥匙看它找对了多少、冤枉了多少。
 
-整个练习只需 Python 3.9+，不需要账号、网络或测试服务，5–10 分钟可完成。它是学习与演示材料：让你亲眼看到"安装前后"在一段真实代码上的差别，**不是 benchmark，也不证明整体增益**。
+整个练习只需 Python 3.9+ 与 pytest（`python3 -m pip install pytest`），不需要账号、网络或测试服务，5–10 分钟可完成。它是学习与演示材料：让你亲眼看到"安装前后"在一段真实代码上的差别，**不是 benchmark，也不证明整体增益**。
 
 ## 1. 盲测准备
 
@@ -17,14 +17,14 @@
 
 ```text
 被测模块：booking.py（纯标准库，无外部依赖）；需求：requirement.md。
-请使用 test-case-writing：先读需求与代码，为 5 条业务规则各写可执行的 pytest 用例
+请先读需求与代码，为 5 条业务规则各写可执行的 pytest 用例
 （含边界值、首尾相接、取消后时段释放、管理员取消、两个线程同时预约），
-在本地运行它们，再把失败的用例整理成缺陷：按 bug-analysis 的条目格式，
+在本地运行它们；再把失败的用例整理成缺陷：使用 bug-analysis，按它的 Bug 条目格式，
 写清现象、违反的需求条款、复现步骤与证据。
 需求没有定义的行为单独列为待澄清项，不要写成缺陷。不要修改被测代码。
 ```
 
-宿主不能一次调度多个 skill 时，分两步提交：先让 `test-case-writing` 产出并运行用例，再把用例文件路径交给 `bug-analysis`。
+这一步由 Agent 自己写测试代码（`test-case-writing` 的约定是产出 markmap 手工用例并把自动化请求转交执行类 skill，这里不走它）；想留下探索记录，可以先让 `exploratory-testing` 产出一份探索笔记。
 
 ## 3. 人工验收（先自己判断，再对答案）
 
@@ -42,7 +42,7 @@ python3 answer_key/check.py        # 同一组测试跑在被测实现与参考�
 
 然后打开 [ANSWER_KEY.md](./answer_key/ANSWER_KEY.md)：7 个植入缺陷（含位置、最小复现、严重度参考）、3 处"看似缺陷但正确"、1 处需求未定义，以及打分口径（检出 / 误报 / 证据质量）。
 
-想自己验证某个缺陷：`BOOKING_IMPL=buggy python3 -m unittest answer_key/test_truth.py`（预期 8 个不通过），`BOOKING_IMPL=reference`（全过）。
+想自己验证某个缺陷：`BOOKING_IMPL=buggy python3 -m unittest answer_key/test_truth.py`（预期 9 个不通过），`BOOKING_IMPL=reference`（全过）。
 
 ## 常见误判
 

@@ -1,7 +1,7 @@
 """可执行答案钥匙：同一组测试跑在被测实现或参考实现上（标准库 unittest，无外部依赖）。
 
 用法（在本目录的上一级运行）：
-    BOOKING_IMPL=buggy       python3 -m unittest answer_key/test_truth.py    # 预期恰好 8 个用例失败（7 个缺陷，B1 有两个边界）
+    BOOKING_IMPL=buggy       python3 -m unittest answer_key/test_truth.py    # 预期恰好 9 个用例失败（7 个缺陷，B1 / B6 各两个形态）
     BOOKING_IMPL=reference   python3 -m unittest answer_key/test_truth.py    # 预期全部通过
 `BOOKING_IMPL` 缺省为 buggy。测试方法名里的 BASE / B1–B7 标签对应 ANSWER_KEY.md；D 类「看似缺陷」
 已在 BASE 用例里钉住（两个实现都必须满足）。B7 用屏障强制两个线程都先通过冲突检查再写入：
@@ -137,6 +137,12 @@ class BookingTruth(unittest.TestCase):
     def test_B6_earlier_today_rejected(self):
         with self.assertRaises(BookingError):
             self.system.book("u1", "A", at(6, 30), at(8), now=NOW)
+
+    def test_B6_start_equal_to_now_rejected(self):
+        """「未来」= 严格晚于 now：恰好等于当前时间也不行。"""
+        # 用 45 分钟：恰好 30 分钟会先被 B1 的边界缺陷拒掉，测不到 B6
+        with self.assertRaises(BookingError):
+            self.system.book("u1", "A", at(8), at(8, 45), now=NOW)
 
     # ---- B7：同时提交冲突预约最多一个成功（规则 5） ----
 

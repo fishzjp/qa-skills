@@ -24,7 +24,7 @@
 ### 新增公开盲测夹具 `examples/first-bug-hunt`（2026-12-01）
 
 - 与入门练习同一个虚构产品，这次有代码：`booking.py` 是会议室预约模块的实现，埋了 7 个缺陷（边界、首尾相接、取消后时段、管理员取消、跨天、已过去时间、并发双占），另有 3 处"看似缺陷但正确"与 1 处需求未定义。用户只把 `booking.py` + `requirement.md` 交给 Agent，让它读需求、写用例、跑用例、报缺陷，再对答案钥匙。
-- 答案钥匙可执行：`answer_key/test_truth.py`（标准库 unittest）跑在被测实现上恰好 8 个用例不通过、跑在参考实现上全过；`answer_key/check.py` 打印逐缺陷对照表并自检夹具。并发缺陷用屏障做成确定性复现。
+- 答案钥匙可执行：`answer_key/test_truth.py`（标准库 unittest）跑在被测实现上恰好 9 个用例不通过、跑在参考实现上全过；`answer_key/check.py` 打印逐缺陷对照表并自检夹具。并发缺陷用屏障做成确定性复现。
 - 仓库守卫（`tests/test_examples_fixture.py`）：夹具自洽、盲测材料不泄露剧透词、答案钥匙的编号集合与真实用例一致、纯标准库且兼容 Python 3.9。README 快速开始、`examples/README.md`、入门练习均加了入口。
 - 定位：学习与演示材料，不是 benchmark，也不证明整体增益。
 

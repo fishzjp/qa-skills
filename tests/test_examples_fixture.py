@@ -20,7 +20,7 @@ class BlindFixtureTests(unittest.TestCase):
         result = subprocess.run([sys.executable, str(FIXTURE / "answer_key" / "check.py")],
                                 capture_output=True, text=True, timeout=180)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("被测实现未通过 8 个", result.stdout)
+        self.assertIn("被测实现未通过 9 个", result.stdout)
         self.assertIn("参考实现未通过 0 个", result.stdout)
 
     def test_blind_materials_do_not_leak_the_answer(self):
@@ -39,8 +39,8 @@ class BlindFixtureTests(unittest.TestCase):
 
     # 夹具文件用到的标准库模块（显式列举而不用 sys.stdlib_module_names——那是 3.10+ 才有的，
     # CI 的 3.9 矩阵会直接 AttributeError）
-    STDLIB_OK = {"__future__", "ast", "datetime", "importlib", "io", "os", "pathlib", "re", "subprocess", "sys",
-                 "threading", "unittest", "timezone", "timedelta"}
+    STDLIB_OK = {"__future__", "datetime", "importlib", "json", "os", "pathlib", "re", "subprocess", "sys",
+                 "threading", "unittest"}
 
     def test_fixture_is_stdlib_only_and_py39_compatible(self):
         ast = __import__("ast")

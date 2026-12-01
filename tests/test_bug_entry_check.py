@@ -148,10 +148,6 @@ class MultiRecordAndSeverityTests(unittest.TestCase):
         self.assertTrue(any(w.startswith("W5") for w in warnings), warnings)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class StatusReceiptTests(unittest.TestCase):
     """E4 状态证据收据：非"新建"的状态必须带依据（report-template §3 状态行口径）。"""
 
@@ -177,3 +173,16 @@ class StatusReceiptTests(unittest.TestCase):
         self.assertEqual(len(self._errors("- **状态**: 不予修复")), 1)
         self.assertEqual(self._errors("- **状态**: 不予修复（产品裁决：影响面极小，下版处理）"), [])
         self.assertEqual(self._errors("- **状态**: 不予修复——裁决依据见 2026-12-01 评审记录"), [])
+    def test_unknown_status_word_is_error(self):
+        errors = self._errors("- **状态**: 关闭")
+        self.assertEqual(len(errors), 1)
+        self.assertIn("不在 新建", errors[0])
+
+    def test_round_count_must_be_a_non_negative_integer(self):
+        for bad in ("-1", "1.5", "attempt 2", "两轮"):
+            self.assertEqual(len(self._errors("- **状态**: 已修复待验证", f"\n- **复验轮次**: {bad}")), 1, bad)
+        self.assertEqual(self._errors("- **状态**: 已修复待验证", "\n- **复验轮次**: 0"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

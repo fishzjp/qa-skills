@@ -42,7 +42,7 @@ class BookingSystem:
         # 规则 1：同一天、未来时间、开始早于结束
         if start.date() != end.date():
             raise BookingError("a booking must start and end on the same day")
-        if start < now:
+        if start <= now:
             raise BookingError("a booking must start in the future")
         if start >= end:
             raise BookingError("start must precede end")
@@ -80,7 +80,7 @@ class BookingSystem:
         b["cancelled"] = True
 
     def bookings(self, room=None):
-        """按开始时间排序返回未取消预约的浅拷贝；`room` 为空时返回全部会议室。"""
+        """返回未取消预约的浅拷贝，按（会议室, 开始时间）排序；`room` 为空时返回全部会议室。"""
         active = [dict(b) for b in self._bookings.values() if not b["cancelled"]]
         if room is not None:
             active = [b for b in active if b["room"] == room]

@@ -165,10 +165,6 @@ class SourceRunAdhocTests(unittest.TestCase):
         return rmc.check(text)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class StatusReceiptAndExitCodeConsistencyTests(unittest.TestCase):
     """E6 状态证据收据 / E7 退出码与分流表自洽。
 
@@ -221,3 +217,32 @@ class StatusReceiptAndExitCodeConsistencyTests(unittest.TestCase):
     def test_no_triage_block_means_no_exit_code_cross_check(self):
         no_triage = re.sub(r"triage_distribution:\n(?:  \w+: \d+\n)+", "", GOOD)
         self.assertEqual(self._errors(no_triage), [])
+    def test_placeholder_evidence_is_rejected(self):
+        # 流式映射里裸 `}` 会截断值，带花括号的占位符只可能以引号形态出现
+        for junk in ("TODO", "TBD", "待补", "N/A", "-", '"{回归记录}"', "<回归记录>"):
+            errors = self._errors(self._with_bug(f"  - {{id: BUG-002, severity: S2, status: 已验证关闭, verified_by: {junk}}}"))
+            self.assertTrue(any("占位符" in e for e in errors), (junk, errors))
+
+    def test_similar_key_name_is_not_evidence(self):
+        errors = self._errors(self._with_bug("  - {id: BUG-002, severity: S2, status: 已验证关闭, x_verified_by: 回归清单 TC-07}"))
+        self.assertTrue(any("缺 verified_by" in e for e in errors), errors)
+
+    def test_malformed_a_count_is_error(self):
+        for bad in ("  A: ?", "  A: -1", ""):
+            block = GOOD.replace("  A: 1", bad) if bad else re.sub(r"(?m)^  A: 1\n", "", GOOD)
+            errors = self._errors(block)
+            self.assertTrue(any(e.startswith("E7") and "A 类计数" in e for e in errors), (bad, errors))
+
+    def test_a_class_with_exit_code_three_is_error(self):
+        errors = self._errors(GOOD.replace("exit_code_hint: 1", "exit_code_hint: 3"))
+        self.assertTrue(any("exit_code_hint=3" in e for e in errors), errors)
+
+    def test_exit_code_two_requires_c_majority_when_a_exists(self):
+        block = GOOD.replace("exit_code_hint: 1", "exit_code_hint: 2")          # A=1, C=0 → 不是环境主导
+        self.assertTrue(any("C 类未过半" in e for e in self._errors(block)), self._errors(block))
+        env = GOOD.replace("exit_code_hint: 1", "exit_code_hint: 2").replace("  A: 1", "  A: 1").replace("  C: 0", "  C: 9")
+        self.assertFalse(any("C 类未过半" in e for e in self._errors(env)), self._errors(env))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -4,7 +4,7 @@
 
 The same fictional product as [first-task](../first-task/README.en.md), now with code: `booking.py` implements the room-booking module and contains **a number of planted defects** (you are not told how many). Let the agent read the brief, write cases, run them and report defects, then compare with the answer key to see what it found and what it wrongly accused.
 
-The exercise needs only Python 3.9+ — no accounts, network or test services — and takes 5–10 minutes. It is learning and demo material: it shows the before/after difference on a real piece of code. **It is not a benchmark and does not prove an overall gain.**
+The exercise needs only Python 3.9+ and pytest (`python3 -m pip install pytest`) — no accounts, network or test services — and takes 5–10 minutes. It is learning and demo material: it shows the before/after difference on a real piece of code. **It is not a benchmark and does not prove an overall gain.**
 
 ## 1. Set up the blind run
 
@@ -17,15 +17,15 @@ Start the agent in the practice directory and paste:
 
 ```text
 Module under test: booking.py (standard library only, no dependencies). Brief: requirement.md.
-Use test-case-writing: read the brief and the code, write runnable pytest cases for each of the
-five business rules (including boundary values, back-to-back bookings, slot release after
-cancellation, administrator cancellation, and two threads booking at once), run them locally,
-then turn the failing cases into defects: for each, use the bug-analysis entry format with the
+Read the brief and the code, write runnable pytest cases for each of the five business rules
+(including boundary values, back-to-back bookings, slot release after cancellation,
+administrator cancellation, and two threads booking at once), and run them locally.
+Then turn the failing cases into defects: use bug-analysis and its Bug entry format with the
 symptom, the violated rule, reproduction steps and evidence.
 List behaviour the brief leaves undefined as open questions, not defects. Do not modify the code under test.
 ```
 
-If your host cannot schedule several skills at once, submit in two steps: let `test-case-writing` produce and run the cases, then hand the case-file path to `bug-analysis`.
+The agent writes the test code itself here (`test-case-writing` produces markmap manual cases and hands automation to the execution skills, so it is not used here); to keep a record of the exploration, ask `exploratory-testing` for an exploration note first.
 
 ## 3. Review it yourself first
 
@@ -43,7 +43,7 @@ python3 answer_key/check.py        # runs the same tests against the implementat
 
 Then open [ANSWER_KEY.md](./answer_key/ANSWER_KEY.md): 7 planted defects (with location, minimal reproduction and reference severity), 3 things that look wrong but are correct, 1 undefined behaviour, and the scoring rules (found / false positive / evidence quality).
 
-To verify one defect yourself: `BOOKING_IMPL=buggy python3 -m unittest answer_key/test_truth.py` (expect 8 non-passing), `BOOKING_IMPL=reference` (all pass).
+To verify one defect yourself: `BOOKING_IMPL=buggy python3 -m unittest answer_key/test_truth.py` (expect 9 non-passing), `BOOKING_IMPL=reference` (all pass).
 
 ## Common misjudgements
 
