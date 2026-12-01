@@ -45,6 +45,19 @@
   - 白名单在 `skills/` 内只判前缀：`.orig` / `.rej` / `.tmp` 残留、二进制文件、嵌套的 `SKILL.md` 被 `git add` 后两个校验器、公开 unittest、安装冒烟全部照绿，并实测随安装器进入目标目录。新增发布载荷形态检查（`payload_shape_error`），4 条测试。
 - **新增 `skills.sh.json`（P3，展示层）**：skills.sh 把 `core/` 当成第 14 个 skill 混排在仓库页，并计入页面摘要（行业对标实测：core 的安装量与各 skill 相当，说明多数人是全量安装，但单看页面会误以为它是一个可触发的 skill）。按 skills.sh 官方配置把 13 个 skill 按流水线阶段分为四组（Plan and design / Execute / Analyze and govern / Orchestrate），`notGrouped: bottom` 让 `core` 排在页尾的 Other skills。文件经官方 JSON Schema 校验通过；只影响 skills.sh 页面展示，不改变安装行为与任何 SKILL.md。合入默认分支后的下一次安装起生效（skills.sh 在带遥测的安装时后台读取该文件）。清单门同步扩面：分组须恰好覆盖每个 skill 一次、`core` 不得入组；跟踪面白名单、CONTRIBUTING 红线 8、README 结构树与 RELEASING 同步表一并登记。回归测试 1 条（3 个变异）。
 
+### test-case-writing：补交付顺序纪律——用例正文先行，预算紧张截附录保用例
+
+- **改动**：输出预算纪律新增一条——先写完全部验证用例（数据残留 / 级联处置、定时任务行为、默认值 / 空值、状态回边等易漏验证点）并逐点自查覆盖后，再写附录节；预算紧张时截断附录、保用例完整。针对实测中「附录五脏俱全、验证用例只剩主流程」的负增益形态；与代码模式验证纪律互补（后者修结论质量，本条修预算分配）。
+
+### automated-e2e-testing：等待策略补「重渲染 DOM 剥离」形态
+
+- **问题**：被测页面存在周期性异步重渲染时，Page Object 对弹窗按钮裸点击会持续撞上 `element was detached from the DOM, retrying` 直至超时；此前的等待降级阶梯只覆盖 `networkidle` 失效的形态。
+- **改动**：`references/playwright-conventions.md` §9 新增「重渲染 DOM 剥离」小节：业务熟悉探索时必查周期性重渲染（节奏与稳定窗口记入可测试性说明）；交互收口到刷新不重建的稳定锚点，整视图重建时等关键响应落定再定位；detach 重试禁止用固定等待硬压——重新定位或等待重渲染源头停止。
+
+### test-reliability：flaky_rate 分子口径澄清
+
+- **改动**：`references/flaky-playbook.md` §5 的 `flaky_rate` 行注释补明确口径——分子是「期间定性的 flaky 条目数」，不等于 `retry_passes + quarantined_count`（重试救回可能是环境噪声、隔离中可能含待修的真失败），两者是不同口径。
+
 ### Benchmark Audit（2026-11-09）：行业对标 + 有效性审计 + RSI 闭环验证（experiment/qa-rsi）
 
 40 轮 RSI 后对评测体系做独立审计。公开侧落库物：
