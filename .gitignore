@@ -38,13 +38,11 @@ venv/
 *.log
 
 # 实验记录不进公开仓库（2026-08-22 决定：GitHub 只放 skills 相关内容，
-# 评测产物/运行归档/分析报告/校准标注等敏感记录只留本地）
+# 评测产物/运行归档/分析报告/校准标注等敏感记录只留本地；in-situ 实验区 eval/in-situ/ 同在此目录下）
 eval/
-# 本地 eval harness 测试依赖 eval/（不随仓库分发）；产品脚本回归测试 tests/test_product_scripts.py 入库
+# 本地 eval harness 测试依赖 eval/（不随仓库分发）；产品脚本回归测试 tests/skill_scripts/test_product_scripts.py 入库
 /tests/test_harness.py
 
-# in-situ 评测实验区（fixture 与观测记录只留本地，不进公开仓）
-.in-situ-lab/
 # docs/ 规划文档与设计稿整目录本地（2026-08-31 决定：不随仓库分发）
 docs/
 .github/workflows/benchmark.yml

@@ -10,7 +10,7 @@ import sys
 import unittest
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 FIXTURE = REPO / "examples" / "first-bug-hunt"
 SPOILER_WORDS = ("植入", "埋了", "答案", "ANSWER", "缺陷", "缺口", "B1", "B2", "B3", "B4", "B5", "B6", "B7")
 

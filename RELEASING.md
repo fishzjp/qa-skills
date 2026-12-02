@@ -29,10 +29,10 @@ dsh 用户与其他宿主统一从 GitHub 安装：`./install.sh --target ~/.dsh
 | 2 | 共享目录（沙箱实测） | 单装 `--skill qa` | ❌ 不带 core（引用断，设计内）→ README 警示随行 | 同上 |
 | 3 | Claude Code（`~/.claude/skills`，裸 HOME 沙箱） | 整仓 `--skill '*' -g -a claude-code` | ✅ 12 单元全就位、core 文档在位 | 2026-09-07 C0 批（0.8.0） |
 | 4 | Codex 目标（`-a codex`，裸 HOME 沙箱） | 整仓 `--skill '*'` | ✅ 12 单元落位共享目录 `~/.agents/skills`（CLI 对 Codex 的承载形态，未建 `~/.codex/`）、85 处 `../core/` 引用全通、core 完整 | 2026-09-08 C0 收官批 |
-| 5 | Codex 项目目录（临时项目，本地源） | skills CLI 1.7.4 `--skill '*' --agent codex --yes` | ✅ 13 单元、完整文件与 core 引用通过 | 2026-10-21；`scripts/skills_cli_smoke.py` 可复验，不证明 GitHub 网络拉取或真实宿主触发 |
+| 5 | Codex 项目目录（临时项目，本地源） | skills CLI 1.7.4 `--skill '*' --agent codex --yes` | ✅ 13 单元、完整文件与 core 引用通过 | 2026-10-21；`scripts/install/skills_cli_smoke.py` 可复验，不证明 GitHub 网络拉取或真实宿主触发 |
 | 6 | DeepSeek Harness（dsh，文件路径与当时的 npm 插件路径双轨） | `./install.sh --target ~/.dsh/skills`（当时 11 单元版本） | ✅ 端到端：11 单元识别 / 触发 / markmap + schema 双产物落盘 / `../core/*` 按需加载 / `validate_schema.py` 被调用；同时发现弱模型对 `../` 相对路径解析抖动（一次正确、一次丢 `../`） | 2026-08-27，v0.5.1（CHANGELOG 0.5.1 的 dsh 插件条目）；npm 插件分发已于 2026-10-21 停止 |
 
-网络集成检查与离线检查分开：`python3 scripts/skills_cli_smoke.py` 需要 Node.js 24 和网络，CI 的 Install integration 可手动运行或按周运行；不会进行全局安装或调用模型。
+网络集成检查与离线检查分开：`python3 scripts/install/skills_cli_smoke.py` 需要 Node.js 24 和网络，CI 的 Install integration 可手动运行或按周运行；不会进行全局安装或调用模型。
 
 ## 版本号规则
 
@@ -69,7 +69,7 @@ dsh 用户与其他宿主统一从 GitHub 安装：`./install.sh --target ~/.dsh
 - [ ] CHANGELOG 底部链接区随版前移：`[Unreleased]` 指向 `{V_NEW}...HEAD` 并补齐新版本 compare 定义（防止断更多版）
 - [ ] 新增 / 下线 skill 已同步中英文 README 的完整技能表；共享文档已同步 `skills/core/SKILL.md` 索引，用户入口已进 README 文档导航。结构树只列目录职责，避免重复维护全量文件清单
 - [ ] README 中英文与 `llms.txt` 的安装步骤、依赖、语言成熟度、兼容性及指标口径一致；历史数据注明轮次 / 限制，未重新评测不得改写成当前版本保证
-- [ ] `index.html` 若含指标 / 能力宣称，口径与最新勘误后的证据一致（不得挂已证伪旧叙事）
+- [ ] `website/index.html` 若含指标 / 能力宣称，口径与最新勘误后的证据一致（不得挂已证伪旧叙事）
 - [ ] 本次变更涉及的任务若用于评测对照，GT 已双人复核
 
 ### §2 机械同步 —— 版本号与随动字段
@@ -91,8 +91,8 @@ git diff --stat                                                  # 复验：每�
 
 | 触发条件 | 必做同步 |
 |----------|----------|
-| 定版触及 `index.html`（或每版例行） | `index.html` JSON-LD `softwareVersion` 随版本号同步（0.9.0 审查发现该字段曾停更两个版本——GEO 层的机器可读事实不得陈旧） |
-| 新增 / 下线 skill 单元 | 安装器清单自动派生自 `skills/*/SKILL.md`（install.sh / uninstall.sh 无需改清单）；package.json description 中的 skill 计数与枚举；双语 README 技能表与徽章、`llms.txt` skill 清单与计数；`tests/install_smoke.sh` 的单元数下限与 bug_report.yml 问题区域下拉（如适用）；`index.html` ticker 枚举与 featureList 能力项；`.dsh/plugins/qa-skills.js` 文件头注释的技能计数（历史兼容代码中的事实陈述）。其中**计数与名称**（徽章 / 技能表 / llms.txt / package.json / core 索引 / 落地页目录与 ticker / 下拉 / dsh 头注释 / `skills.sh.json` 分组）由 `scripts/validate_repo.py` 的 skill 清单门机器校验，漏改即红；自由文本（如 featureList 能力项）仍靠人工 |
+| 定版触及 `website/index.html`（或每版例行） | `website/index.html` JSON-LD `softwareVersion` 随版本号同步（0.9.0 审查发现该字段曾停更两个版本——GEO 层的机器可读事实不得陈旧） |
+| 新增 / 下线 skill 单元 | 安装器清单自动派生自 `skills/*/SKILL.md`（install.sh / uninstall.sh 无需改清单）；package.json description 中的 skill 计数与枚举；双语 README 技能表与徽章、`llms.txt` skill 清单与计数；`tests/install/install_smoke.sh` 的单元数下限与 bug_report.yml 问题区域下拉（如适用）；`website/index.html` ticker 枚举与 featureList 能力项；`.dsh/plugins/qa-skills.js` 文件头注释的技能计数（历史兼容代码中的事实陈述）。其中**计数与名称**（徽章 / 技能表 / llms.txt / package.json / core 索引 / 落地页目录与 ticker / 下拉 / dsh 头注释 / `skills.sh.json` 分组）由 `scripts/gates/validate_repo.py` 的 skill 清单门机器校验，漏改即红；自由文本（如 featureList 能力项）仍靠人工 |
 | 新增 / 下线 core 共享文档 | `skills/core/SKILL.md` 的完整索引与 README 中受影响的说明；涉及指纹文件的更名需同改 `install.sh`/`uninstall.sh` 的 `owns_unit` 判据 |
 | core 文档在触发措辞上影响其他 skill | 相互指向的 description / When NOT to Use 同步修订 |
 
@@ -113,7 +113,7 @@ minor 及以上追加（本地链路）：按分级门跑模型矩阵 + in-situ�
 
 ### §4 隔离面审查 —— 进公开仓最后一道
 
-- [ ] `git diff --cached --name-only` 暂存清单不含 `eval/`、`tests/test_harness.py`、`.in-situ-lab/`、`docs/` 等本地评测 / 规划产物（`tests/` 下已跟踪的产品回归测试与安装器冒烟允许提交）（.gitignore 已隔离，但要肉眼复核）
+- [ ] `git diff --cached --name-only` 暂存清单不含 `eval/`、`tests/test_harness.py`、`docs/` 等本地评测 / 规划产物（`tests/` 下已跟踪的产品回归测试与安装器冒烟允许提交）（.gitignore 已隔离，但要肉眼复核）
 - [ ] 工作区 `skills/*/SKILL.md` 的单元集合与 `git ls-files skills/` 中已跟踪的单元集合一致。安装器按工作区取文件，未跟踪草稿也会被安装；草稿放本地暂存区，过门合入时再进 `skills/`
 - [ ] `package.json` 保持 `private: true`；README / 官网 / `llms.txt` 无 npm 插件安装命令、包下载入口或 npm 发布承诺
 - [ ] 无真实环境地址、账号、密钥、内部系统名（CONTRIBUTING 自检第 1 条）
@@ -135,7 +135,7 @@ git push origin v0.7.0                         # 禁止 --tags：会重推全部
 
 - GitHub Release 页：贴 CHANGELOG 对应节原文，并附跨模型增益矩阵快照（README 对外承诺：快照按里程碑随 Release 附带；非里程碑小版本无新数据时，贴完整表格并标注"数据沿用 vX.Y.Z"或不贴并在 body 说明）
 - 官网：按 `.github/workflows/pages.yml` 的实际 paths 检查本次变更（含 `llms.txt`、字体与 workflow 本身）；命中时确认 pages workflow 部署成功，未命中且无需更新时登记理由
-- 腾讯 SkillHub（skillhub.cn）：该平台的发布规范要求**顶层** `slug` / `displayName` / `version` / `summary` / `license`，与本仓库遵循的 Agent Skills 规范互斥（官方校验器把顶层 `slug` 等判为 Unexpected fields）。仓库主树保持规范形态；更新该渠道时运行 `python3 scripts/build_skillhub.py --out /tmp/qa-skills-skillhub` 生成带平台字段的发布副本，对每个单元先 `skillhub publish <副本/单元> --dry-run` 再正式发布。实测要点（2026-12-01 发布 0.10.1）：①slug 按账号命名空间（`@user_fa905b36/<单元名>`），既有 11 个条目（skillId 172576 起）的 slug 就是单元目录名，默认值即可更新原条目，`--slug-prefix` 只在换账号或撞名时需要；②限频约每窗口 3 次发布，单元间隔 ≥75 秒、命中「请求过于频繁」等 150 秒再试；③CLI 用 `--cli-only --no-self-upgrade` 安装（先下载解包审阅，不 `curl | bash`）；④更新要过平台审核，搜索索引在通过前仍显示旧版本（发布后数分钟内部分条目即生效）。发布需要该平台账号的实名认证与 API Token。**token 不要出现在命令行参数里**（会进 shell 历史与进程参数）：用 `read -rs SKILLHUB_TOKEN && export SKILLHUB_TOKEN` 读入环境变量即可发布，CLI 按 `--token` > `SKILLHUB_TOKEN` > `~/.skillhub/credentials.json` 的顺序取凭据；`skillhub login --key …` 只在一次性环境里用（它把 token 存进权限 600 的本机文件，但命令本身会留在历史里）。token 不入库、不进文档、不进日志
+- 腾讯 SkillHub（skillhub.cn）：该平台的发布规范要求**顶层** `slug` / `displayName` / `version` / `summary` / `license`，与本仓库遵循的 Agent Skills 规范互斥（官方校验器把顶层 `slug` 等判为 Unexpected fields）。仓库主树保持规范形态；更新该渠道时运行 `python3 scripts/build/build_skillhub.py --out /tmp/qa-skills-skillhub` 生成带平台字段的发布副本，对每个单元先 `skillhub publish <副本/单元> --dry-run` 再正式发布。实测要点（2026-12-01 发布 0.10.1）：①slug 按账号命名空间（`@user_fa905b36/<单元名>`），既有 11 个条目（skillId 172576 起）的 slug 就是单元目录名，默认值即可更新原条目，`--slug-prefix` 只在换账号或撞名时需要；②限频约每窗口 3 次发布，单元间隔 ≥75 秒、命中「请求过于频繁」等 150 秒再试；③CLI 用 `--cli-only --no-self-upgrade` 安装（先下载解包审阅，不 `curl | bash`）；④更新要过平台审核，搜索索引在通过前仍显示旧版本（发布后数分钟内部分条目即生效）。发布需要该平台账号的实名认证与 API Token。**token 不要出现在命令行参数里**（会进 shell 历史与进程参数）：用 `read -rs SKILLHUB_TOKEN && export SKILLHUB_TOKEN` 读入环境变量即可发布，CLI 按 `--token` > `SKILLHUB_TOKEN` > `~/.skillhub/credentials.json` 的顺序取凭据；`skillhub login --key …` 只在一次性环境里用（它把 token 存进权限 600 的本机文件，但命令本身会留在历史里）。token 不入库、不进文档、不进日志
 
 ### §6 发布后自证
 

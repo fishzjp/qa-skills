@@ -28,7 +28,7 @@
      临时文件、测试数据、实验报告、开发报告、开发计划等与 skills 无关的内容不得入库
  11. skills/ 下每个一级子目录必须含 SKILL.md（合法安装单元的最低形态；临时杂物不得放 skills/ 下）
 
-用法：python3 scripts/validate_skills.py （仓库根或任意目录均可）
+用法：python3 scripts/gates/validate_skills.py （仓库根或任意目录均可）
 退出码：0 通过 / 1 有违规
 """
 import json
@@ -45,7 +45,7 @@ except ImportError:
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _gate_common import extract_local_refs, fence_error, find_git, mask_fenced, visible_lines  # noqa: E402
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 SKILLS_ROOT = REPO / "skills"   # 产品本体（13 个 skill + core/ 共享库）统一在此
 MAX_LINES = 500
 MAX_DESC_CHARS = 300
@@ -55,7 +55,7 @@ FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 # Agent Skills 规范（agentskills.io/specification）的顶层键是封闭集合：多出的键官方 skills-ref
 # 校验器与 Claude 打包校验直接报 Unexpected fields。2026-12-01 前每个 SKILL.md 都带为腾讯 SkillHub
 # 写入的 slug / displayName / version 三个非规范顶层键（官方校验 0/14 通过），现改为规范给的扩展点
-# metadata（字符串键 → 字符串值）；SkillHub 发布所需的顶层字段由 scripts/build_skillhub.py 在发布时生成。
+# metadata（字符串键 → 字符串值）；SkillHub 发布所需的顶层字段由 scripts/build/build_skillhub.py 在发布时生成。
 SPEC_TOP_LEVEL_KEYS = ("name", "description", "license", "compatibility", "metadata", "allowed-tools")
 METADATA_KEYS = ("version", "display-name", "publisher")
 PUBLISHER = "fishzjp/qa-skills"   # 归属指纹：install.sh / uninstall.sh / verify_install.py 同口径
@@ -80,14 +80,14 @@ SEC_PTR_SHA_PATTERN = re.compile(
 # docs/ 整目录本地维护（规划文档与设计稿不入库，.gitignore 隔离），不设白名单
 ALLOWED_ROOT_FILES = {
     ".gitignore", "AGENTS.md", "CHANGELOG.md", "CONTRIBUTING.md",
-    "LICENSE", "README.en.md", "README.md", "RELEASING.md", "index.html",
+    "LICENSE", "README.en.md", "README.md", "RELEASING.md",
     "install.sh", "llms.txt", "package.json", "uninstall.sh",
     "CONTRIBUTING.en.md", "requirements-dev.txt", ".editorconfig", ".gitattributes",
     # llms.txt：站点根机器可读摘要（AI 引擎/agent 检索面），随 pages.yml 与落地页一同部署
     # skills.sh.json：skills.sh 仓库页的分组展示配置（仅影响该站展示；一致性由 validate_repo 清单门校验）
     "skills.sh.json",
 }
-ALLOWED_DIR_PREFIXES = ("skills/", "scripts/", ".github/", ".dsh/", "assets/", "examples/", "tests/")
+ALLOWED_DIR_PREFIXES = ("skills/", "scripts/", ".github/", ".dsh/", "website/", "examples/", "tests/")
 
 
 def skill_dirs():

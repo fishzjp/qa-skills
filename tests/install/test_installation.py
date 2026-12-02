@@ -1,23 +1,63 @@
 """Installer recovery and installed-payload checks; no model calls or network."""
+import errno
 import importlib.util
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
+from unittest import mock
+import warnings
 
-REPO = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("verify_install", REPO / "scripts/verify_install.py")
+REPO = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("verify_install", REPO / "scripts" / "install" / "verify_install.py")
 verify_install = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verify_install)
+
+CLEANUP_RETRIES = 5
+CLEANUP_RETRY_DELAY = 0.2
+
+
+def _leftovers(path):
+    """目录里仍存在的条目（相对路径 + 创建时刻），清理失败时的诊断用。"""
+    items = []
+    for p in sorted(Path(path).rglob("*")):
+        try:
+            born = time.strftime("%H:%M:%S", time.localtime(getattr(p.lstat(), "st_birthtime", p.lstat().st_ctime)))
+        except OSError:
+            born = "?"
+        items.append(f"{p.relative_to(path)} (created {born})")
+    return items
+
+
+def remove_tree_allow_transient_writer(path):
+    """删除夹具的临时仓库：ENOTEMPTY 时有限重试，仍失败则带残留清单报错。
+
+    2026-12-01 排查记录：本机偶发 rmdir(source/.git) 报 ENOTEMPTY，五个现场的残留完全一致——
+    .git/info/refs 与 .git/objects/info/packs（git update-server-info 的产物），创建于临时目录
+    建立后 250–500ms，落在 rmtree 已清空 .git 之后、rmdir 之前。夹具、安装器、git 的后台维护
+    进程都不写这两个文件（trace2 与清理前暂停 1 秒的 57 次观察均未见任何写入），写入者是本机
+    另一个进程，未能定位。五次都出现在机器过载时段，平稳后 130 余轮未复现。清理失败不代表
+    安装器有问题，所以重试；每次重试发警告留下线索，最终失败把残留条目连同创建时刻报出来，
+    下次复现即可直接看出写入者留下了什么。
+    """
+    for attempt in range(1, CLEANUP_RETRIES + 1):
+        try:
+            shutil.rmtree(path)
+            return
+        except OSError as e:
+            if e.errno != errno.ENOTEMPTY or attempt == CLEANUP_RETRIES:
+                raise OSError(f"清理 {path} 失败（第 {attempt} 次）：{e.strerror}；残留条目：{_leftovers(path)}") from e
+            warnings.warn(f"清理 {Path(path).name} 时目录被再次写入，第 {attempt} 次重试；新条目：{_leftovers(path)}")
+            time.sleep(CLEANUP_RETRY_DELAY)
 
 
 class InstallationTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="qa-installer-")
-        self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
+        self.root = Path(tempfile.mkdtemp(prefix="qa-installer-"))
+        self.addCleanup(remove_tree_allow_transient_writer, self.root)
         self.source = self.root / "source"
         self.source.mkdir()
         shutil.copytree(REPO / "skills", self.source / "skills", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
@@ -267,6 +307,89 @@ class InstallationTests(unittest.TestCase):
         for script in ("install.sh", "uninstall.sh"):
             result = subprocess.run(["bash", str(self.source / script), "--help"], capture_output=True)
             self.assertEqual(result.returncode, 0)
+
+
+class TempTreeCleanupTests(unittest.TestCase):
+    """夹具清理对外部瞬时写入的容忍（2026-12-01 ENOTEMPTY 排查的回归钉）。
+
+    用 monkeypatch 在 rmtree 即将 rmdir .git 的那一刻写入 update-server-info 的产物，
+    确定性复现当时的现场：rmtree 已清空 .git → 外部写入 → rmdir(.git) 报 ENOTEMPTY。
+    """
+
+    def _tree(self):
+        root = Path(tempfile.mkdtemp(prefix="qa-installer-"))
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        for rel in ("source/.git/objects/pack", "source/.git/refs/heads", "source/skills/core"):
+            (root / rel).mkdir(parents=True)
+        (root / "source/.git/refs/heads/main").write_text("x", encoding="utf-8")
+        (root / "source/skills/core/SKILL.md").write_text("x", encoding="utf-8")
+        return root
+
+    @staticmethod
+    def _writer(root, times):
+        """外部写入者：前 times 次 rmdir(".git") 之前，往已被清空的 .git 里写 info/refs 与 objects/info/packs。"""
+        real = os.rmdir
+        state = {"hits": 0}
+
+        def rmdir(name, *args, **kwargs):
+            # rmtree 内部对 os.rmdir 传裸名 + dir_fd（3.9–3.14 实测）；按 basename 匹配，不依赖该实现细节
+            if str(name).rsplit("/", 1)[-1] == ".git" and state["hits"] < times:
+                state["hits"] += 1
+                for rel in ("info/refs", "objects/info/packs"):
+                    p = root / "source/.git" / rel
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_text("\n", encoding="utf-8")
+            return real(name, *args, **kwargs)
+
+        return rmdir, state
+
+    def test_plain_rmtree_reproduces_the_failure(self):
+        """对照：不加防护时，这就是当时测试 ERROR 的形态。"""
+        root = self._tree()
+        rmdir, _ = self._writer(root, 1)
+        with mock.patch("os.rmdir", rmdir):
+            with self.assertRaises(OSError) as cm:
+                shutil.rmtree(root)
+        self.assertEqual(cm.exception.errno, errno.ENOTEMPTY)
+        # 3.12 的 filename 是完整路径，3.9 是相对目录句柄的裸名 ".git"
+        self.assertTrue(str(cm.exception.filename).endswith(".git"), cm.exception.filename)
+        # 与五个现场一致：.git 还在，里面只剩外部写入者刚写的那两个文件
+        self.assertEqual(sorted(str(p.relative_to(root / "source/.git")) for p in (root / "source/.git").rglob("*") if p.is_file()),
+                         ["info/refs", "objects/info/packs"])
+
+    def test_transient_writer_is_retried_and_reported(self):
+        root = self._tree()
+        rmdir, state = self._writer(root, 1)
+        with mock.patch("os.rmdir", rmdir), warnings.catch_warnings(record=True) as seen:
+            warnings.simplefilter("always")
+            remove_tree_allow_transient_writer(root)
+        self.assertFalse(root.exists())
+        self.assertEqual(state["hits"], 1)
+        self.assertTrue(any("info/refs" in str(w.message) and "重试" in str(w.message) for w in seen),
+                        [str(w.message) for w in seen])
+
+    def test_persistent_writer_fails_loudly_with_leftovers(self):
+        root = self._tree()
+        rmdir, state = self._writer(root, CLEANUP_RETRIES)
+        with mock.patch("os.rmdir", rmdir), warnings.catch_warnings(record=True):
+            warnings.simplefilter("always")
+            with self.assertRaises(OSError) as cm:
+                remove_tree_allow_transient_writer(root)
+        self.assertEqual(state["hits"], CLEANUP_RETRIES)
+        self.assertIn(f"第 {CLEANUP_RETRIES} 次", str(cm.exception))
+        self.assertIn("info/refs (created", str(cm.exception))
+        self.assertIn("objects/info/packs (created", str(cm.exception))
+
+
+class ShellSyntaxTests(unittest.TestCase):
+    """bash -n 并入 pytest 口径：安装器带 EXIT trap，尾部语法错误时进程仍以 0 退出
+    （2026-12-01 目录重构实测：一行提示语丢了收尾引号，returncode 断言全绿），
+    只有语法检查能拦——此前它只在 scripts/check.sh 里，本地 pytest 门看不到。"""
+
+    def test_shell_scripts_parse(self):
+        for rel in ("install.sh", "uninstall.sh", "scripts/check.sh", "tests/install/install_smoke.sh"):
+            result = subprocess.run(["bash", "-n", str(REPO / rel)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, f"{rel}: {result.stderr.strip()}")
 
 
 if __name__ == "__main__":

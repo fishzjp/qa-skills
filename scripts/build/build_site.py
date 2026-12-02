@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build static Chinese/English pages from one source; never copy private files.
 
-Usage: python3 scripts/build_site.py [--output _site]
+Usage: python3 scripts/build/build_site.py [--output _site]
 The source remains bilingual for editing and validation. Each output has its own
 initial language, title, canonical and alternates without depending on JavaScript.
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import shutil
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 BASE = "https://fishzjp.github.io/qa-skills/"
 EN_TITLE = "qa-skills — Testing skills for AI coding agents"
 EN_DESCRIPTION = "13 open-source testing skills for Claude Code, Codex and AI agents. Design test cases, review coverage, automate Playwright and API tests. Explore examples and install."
@@ -143,13 +143,13 @@ def build(output):
         raise ValueError('Output must be empty; use a fresh directory to avoid stale/private artifacts.')
     output.mkdir(parents=True,exist_ok=True)
     (output / 'en').mkdir(exist_ok=True)
-    source = (REPO / 'index.html').read_text(encoding='utf-8')
+    source = (REPO / 'website/index.html').read_text(encoding='utf-8')
     (output / 'index.html').write_text(render(source),encoding='utf-8')
     (output / 'en/index.html').write_text(render(source,True),encoding='utf-8')
     (output / 'llms.txt').write_bytes((REPO / 'llms.txt').read_bytes())
-    (output / 'og.jpg').write_bytes((REPO / 'assets/og.jpg').read_bytes())
+    (output / 'og.jpg').write_bytes((REPO / 'website/assets/og.jpg').read_bytes())
     (output / 'assets').mkdir(exist_ok=True)
-    shutil.copytree(REPO / 'assets/fonts', output / 'assets/fonts', dirs_exist_ok=True)
+    shutil.copytree(REPO / 'website/assets/fonts', output / 'assets/fonts', dirs_exist_ok=True)
     (output / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(f'<url><loc>{BASE}{suffix}</loc></url>\n' for suffix in ['', 'en/']) + '</urlset>\n',encoding='utf-8')
     print(f'Built static zh/en pages, sitemap, llms and licensed fonts: {output}')
 

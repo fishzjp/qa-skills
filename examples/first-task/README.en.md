@@ -9,7 +9,7 @@ Use a fictional room-booking brief to try clarification, strategy, case writing 
 Follow the [README](../../README.en.md#quick-start), installing every unit including core. From this checkout, check the actual host skills directory:
 
 ```bash
-python3 scripts/verify_install.py ~/.agents/skills
+python3 scripts/install/verify_install.py ~/.agents/skills
 ```
 
 Use the directory your host actually reads. Then inspect its loading records for the relevant skill and core files. File presence alone is insufficient.

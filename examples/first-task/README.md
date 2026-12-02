@@ -9,7 +9,7 @@
 按 [README](../../README.md#快速开始) 安装全部单元及 core。克隆本仓库后可检查实际安装目录：
 
 ```bash
-python3 scripts/verify_install.py ~/.agents/skills
+python3 scripts/install/verify_install.py ~/.agents/skills
 ```
 
 目录以宿主实际读取位置为准。文件校验通过后，在宿主装载记录中确认 skill 和 core 文件确实被读取。

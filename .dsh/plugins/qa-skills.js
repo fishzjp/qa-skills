@@ -27,7 +27,7 @@ const DEPENDENCY_UNIT = 'core';
 
 /**
  * 拆分 SKILL.md：frontmatter 字段（单行 key: value，兼容 YAML 块标量 | / > 及其
- * chomp 变体——折叠后续缩进行，与 scripts/validate_skills.py 的 _fm_scalar 同口径）
+ * chomp 变体——折叠后续缩进行，与 scripts/gates/validate_skills.py 的 _fm_scalar 同口径）
  * 与指令正文。
  * @param {string} raw - SKILL.md 原始内容。
  * @returns {{name?: string, description?: string, whenToUse?: string, body: string}}

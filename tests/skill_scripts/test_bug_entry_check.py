@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "skills/core/scripts"))
 import bug_entry_check as bec  # noqa: E402
 

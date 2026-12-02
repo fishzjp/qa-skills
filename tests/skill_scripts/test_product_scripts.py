@@ -15,9 +15,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "skills" / "core" / "scripts"))
-sys.path.insert(0, str(REPO / "scripts"))
+sys.path.insert(0, str(REPO / "scripts" / "gates"))
+sys.path.insert(0, str(REPO / "scripts" / "install"))   # skills_cli_smoke 按裸名导入同目录的 verify_install
 
 import scan_signals       # noqa: E402
 import validate_schema    # noqa: E402
@@ -494,9 +495,9 @@ class BenchmarkRunTypeRoutingContentTests(unittest.TestCase):
     """内容回退只认结构证据：引用了 TC 编号不等于用例文件。"""
 
     def test_docs_and_specs_that_mention_tc_ids_are_not_cases(self):
-        for name in ("README.md", "e2e-spec_with-skills.md"):
-            text = (REPO / "examples" / name).read_text(encoding="utf-8")
-            self.assertEqual(br.detect_type(text, name), "unknown", name)
+        for rel in ("examples/README.md", "examples/comparisons/e2e-spec_with-skills.md"):
+            text = (REPO / rel).read_text(encoding="utf-8")
+            self.assertEqual(br.detect_type(text, Path(rel).name), "unknown", rel)
 
     def test_case_output_without_tc_ids_is_recognized_by_heading(self):
         """无 skill 的产出没有 TC 编号，只有「# X测试用例」标题——此前判 unknown 被排除在分母外。"""
@@ -775,7 +776,7 @@ class SkillsCliSmokeArgParsingTests(unittest.TestCase):
         import io
         import subprocess
         from unittest import mock
-        spec = importlib.util.spec_from_file_location("skills_cli_smoke", REPO / "scripts/skills_cli_smoke.py")
+        spec = importlib.util.spec_from_file_location("skills_cli_smoke", REPO / "scripts" / "install" / "skills_cli_smoke.py")
         mod = importlib.util.module_from_spec(spec)
         with mock.patch.object(subprocess, "run") as run:
             spec.loader.exec_module(mod)
@@ -852,7 +853,7 @@ class InstallerFingerprintGateTests(unittest.TestCase):
     install.sh / uninstall.sh / verify_install.py 都靠这一指纹判定「是不是本框架装的」——漂移后
     升级被拒（拒绝覆盖）、卸载不认领。2026-12-01 前指纹是非规范顶层键 slug / displayName / version
     （v0.5.0 为腾讯 SkillHub 写入），官方 skills-ref 校验 0/14 通过；现按规范挪进 metadata，
-    SkillHub 所需顶层字段由 scripts/build_skillhub.py 发布时生成。name 另按规范校验字符集。
+    SkillHub 所需顶层字段由 scripts/build/build_skillhub.py 发布时生成。name 另按规范校验字符集。
     """
 
     GOOD_FM = ('name: alpha\ndescription: "Write or update cases. Not for: review."\nlicense: MIT\n'

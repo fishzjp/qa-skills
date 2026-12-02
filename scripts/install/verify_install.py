@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check installed units and core references without invoking an agent or model.
 
-Usage: python3 scripts/verify_install.py /path/to/host/skills
+Usage: python3 scripts/install/verify_install.py /path/to/host/skills
 This verifies files, not triggering or output quality. It also works for skills.sh
 installs, which do not create the repository installer's version marker.
 """
@@ -9,7 +9,7 @@ import argparse
 import re
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 CORE_REF = re.compile(r"\.\./core/[\w./-]+\.(?:md|py|ya?ml)\b")
 
 

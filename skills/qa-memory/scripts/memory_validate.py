@@ -10,7 +10,7 @@
   INDEX 是派生视图（手工编辑会在重建时被覆盖，这是特性）
 
 规则与 references/entry-schemas.md 同源；改 schema 必须同步本脚本与
-tests/test_memory_validator.py（CONTRIBUTING 架构红线 9）。
+tests/skill_scripts/test_memory_validator.py（CONTRIBUTING 架构红线 9）。
 零第三方依赖；utf-8-sig 容 BOM、splitlines 容 CRLF、pathlib 全程路径。
 退出码：0 通过 / 1 有 FAIL。
 """

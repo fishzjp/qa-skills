@@ -6,7 +6,7 @@ eval/ 为本地链路（不随公开仓分发），公开侧无该目录时跳�
 import unittest
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 FIXTURE_DIR = REPO / "eval" / "regression_fixtures"
 
 

@@ -259,5 +259,5 @@ COMMITTED=true
 echo ""
 echo "✅ 完成。版本：$VERSION"
 echo "   Commit: $COMMIT; method: $METHOD"
-echo "   Verify: python3 scripts/verify_install.py \"$TARGET\""
+echo "   Verify: python3 scripts/install/verify_install.py \"$TARGET\""
 echo "   已有本框架目录会整体替换；本地自定义请在仓库分支维护。"

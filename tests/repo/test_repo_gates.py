@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""validate_repo.py 仓库面守门的回归测试（安装器行为冒烟由 tests/install_smoke.sh 承接）.
+"""validate_repo.py 仓库面守门的回归测试（安装器行为冒烟由 tests/install/install_smoke.sh 承接）.
 
 锚定的都是守门脚本自身的漏报/误报形态——守门脚本漏报 = 门禁骗绿，比产品 bug 更危险：
 - 链接 / 资产提取对坏输入必须报错、好输入必须放行（含 <img src>、<source srcset>、目录目标）
@@ -12,8 +12,8 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "scripts"))
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "scripts" / "gates"))
 
 import _gate_common    # noqa: E402
 import validate_repo  # noqa: E402
@@ -177,7 +177,8 @@ class BilingualPairTests(unittest.TestCase):
 
     def _check(self, html):
         with tempfile.TemporaryDirectory() as td:
-            (Path(td) / "index.html").write_text(html, encoding="utf-8")
+            (Path(td) / "website").mkdir()
+            (Path(td) / "website/index.html").write_text(html, encoding="utf-8")
             errors = []
             validate_repo.check_bilingual_pairs(Path(td), errors)
             return errors
@@ -230,7 +231,8 @@ class JsonldVersionTests(unittest.TestCase):
             html = ((f'<script>const cfg={{"softwareVersion":"{inject_js}"}};</script>'
                      if inject_js else "") +
                     f'<script type="application/ld+json">{ld}</script>')
-            (td / "index.html").write_text(html, encoding="utf-8")
+            (td / "website").mkdir()
+            (td / "website/index.html").write_text(html, encoding="utf-8")
             (td / "package.json").write_text(f'{{"version": "{pkg_version}"}}', encoding="utf-8")
             errors = []
             validate_repo.check_jsonld_version(td, errors)
@@ -261,7 +263,8 @@ class HtmlAssetCheckTests(unittest.TestCase):
     def _check(self, html, layout):
         with tempfile.TemporaryDirectory() as td:
             td = Path(td)
-            (td / "index.html").write_text(html, encoding="utf-8")
+            (td / "website").mkdir()
+            (td / "website/index.html").write_text(html, encoding="utf-8")
             for rel, content in layout.items():
                 p = td / rel
                 p.parent.mkdir(parents=True, exist_ok=True)
@@ -280,19 +283,39 @@ class HtmlAssetCheckTests(unittest.TestCase):
         n, errors = self._check(
             '<img src="assets/a.jpg"><link href="https://cdn.example/x.css">'
             '<source srcset="assets/b.png 2x">',
-            {"assets/a.jpg": "", "assets/b.png": ""})
+            {"website/assets/a.jpg": "", "website/assets/b.png": ""})
         self.assertEqual(n, 2)
         self.assertEqual(errors, [])
+
+    def test_assets_resolve_relative_to_page_directory_not_repo_root(self):
+        """页面不在仓库根（website/index.html）：相对资源按页面所在目录解析。
+
+        正例：资源与页面同目录树（website/assets/）→ 放行；反例：同名资源只在仓库根 assets/
+        （页面挪位前的旧位置）→ 必须报。按仓库根解析会把反例误放行——上线即破图而门禁照绿。"""
+        html = '<img src="assets/a.jpg">'
+        self.assertEqual(self._check(html, {"website/assets/a.jpg": ""}), (1, []))
+        n, errors = self._check(html, {"assets/a.jpg": ""})
+        self.assertEqual(n, 1)
+        self.assertTrue(any("a.jpg" in e for e in errors), errors)
+
+    def test_site_root_absolute_resolves_and_parent_escape_is_flagged(self):
+        """/ 开头的站点根绝对路径按站点根解析（部署语义）；../ 逃逸引用即使目标在仓库里真实存在
+        也必须报——部署后站点根之上没有任何东西，按仓库根解析会让它碰巧命中仓库文件而放行。"""
+        self.assertEqual(self._check('<img src="/assets/a.jpg">', {"website/assets/a.jpg": ""}), (1, []))
+        html = '<a href="../llms.txt"><img src="assets/../../README.md">'
+        n, errors = self._check(html, {"llms.txt": "", "README.md": ""})
+        self.assertEqual(n, 2)
+        self.assertEqual(len(errors), 2, errors)
 
     def test_generated_language_route_requires_builder(self):
         html = '<a href="en/">English</a>'
         self.assertEqual(len(self._check(html, {})[1]), 1)
-        self.assertEqual(self._check(html, {"scripts/build_site.py": ""})[1], [])
+        self.assertEqual(self._check(html, {"scripts/build/build_site.py": ""})[1], [])
 
     def test_builder_does_not_exempt_other_missing_routes_or_assets(self):
         _, errors = self._check(
             '<a href="fr/">French</a><img src="assets/missing.png">',
-            {"scripts/build_site.py": ""})
+            {"scripts/build/build_site.py": ""})
         self.assertEqual(len(errors), 2)
 
 
@@ -365,7 +388,7 @@ MINI_REPO = {
     "llms.txt": ("A framework: 2 testing skills plus `core/`.\n\n## Skills\n\n"
                  "- alpha: does a.\n- beta: does b.\n\n## Key links\n\n- [README](https://x)\n"),
     "package.json": '{"name": "x", "version": "0.0.1", "description": "plugin: 2 testing skills", "private": true}',
-    "index.html": ('<h1><span class="zh-only">2 个测试技能</span><span class="en-only">2 testing skills</span></h1>'
+    "website/index.html": ('<h1><span class="zh-only">2 个测试技能</span><span class="en-only">2 testing skills</span></h1>'
                    '<a href="https://github.com/o/r/tree/main/skills/alpha">alpha</a>'
                    '<a href="https://github.com/o/r/tree/main/skills/beta">beta</a>'
                    '<div class="ticker" aria-hidden="true"><div class="ticker-track"><div class="ticker-group">'
@@ -447,14 +470,14 @@ class SkillInventoryTests(unittest.TestCase):
         self.assertTrue(any("索引未列出 skill ['beta']" in e for e in errs), errs)
 
     def test_landing_page_directory_ticker_and_counts_flagged(self):
-        page = "index.html"
+        page = "website/index.html"
         errs = self._errors((page, lambda t: t.replace(
             '<a href="https://github.com/o/r/tree/main/skills/beta">beta</a>', "")))
         self.assertTrue(any("技能目录缺少 skill ['beta']" in e for e in errs), errs)
         errs = self._errors((page, lambda t: t.replace("<span>beta</span>", "")))
         self.assertTrue(any("跑马灯缺少 skill ['beta']" in e for e in errs), errs)
         errs = self._errors((page, lambda t: t.replace("2 testing skills", "12 testing skills")))
-        self.assertTrue(any("index.html" in e and "写的是 12" in e for e in errs), errs)
+        self.assertTrue(any("website/index.html" in e and "写的是 12" in e for e in errs), errs)
 
     def test_issue_dropdown_missing_skill_flagged(self):
         rel = ".github/ISSUE_TEMPLATE/bug_report.yml"
@@ -513,8 +536,8 @@ class GateWiringTests(unittest.TestCase):
 
     def test_check_sh_runs_both_validators_and_smoke(self):
         text = (REPO / "scripts/check.sh").read_text(encoding="utf-8")
-        for needle in ('"$QA_PYTHON" scripts/validate_skills.py', '"$QA_PYTHON" scripts/validate_repo.py',
-                       "tests/install_smoke.sh", "bash -n install.sh", "node --check .dsh/plugins/qa-skills.js"):
+        for needle in ('"$QA_PYTHON" scripts/gates/validate_skills.py', '"$QA_PYTHON" scripts/gates/validate_repo.py',
+                       "tests/install/install_smoke.sh", "bash -n install.sh", "node --check .dsh/plugins/qa-skills.js"):
             self.assertIn(needle, text, needle)
 
     def test_ci_checks_job_runs_check_sh_without_continue_on_error(self):

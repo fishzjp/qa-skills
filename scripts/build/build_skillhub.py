@@ -11,14 +11,14 @@ Unexpected fields——两者互斥。所以仓库主树只保持规范形态，
     slug         = <slug-prefix><name>（默认无前缀 = 单元目录名，延续 v0.5.0 既有上架的标识）
     displayName  = metadata.display-name
     version      = metadata.version
-    summary      = scripts/skillhub-summaries.json 里的中文简介（可用 --summaries 映射文件覆盖；
+    summary      = scripts/build/skillhub-summaries.json 里的中文简介（可用 --summaries 映射文件覆盖；
                    两者都没有时退回 description）
     license      = license
 其余内容原样复制（含 metadata），正文与脚本一字不改。
 
 用法：
-    python3 scripts/build_skillhub.py --out /tmp/qa-skills-skillhub
-    python3 scripts/build_skillhub.py --out DIR [--slug-prefix fishzjp-qa-skills-] [--only qa,api-testing]
+    python3 scripts/build/build_skillhub.py --out /tmp/qa-skills-skillhub
+    python3 scripts/build/build_skillhub.py --out DIR [--slug-prefix fishzjp-qa-skills-] [--only qa,api-testing]
                                       [--summaries summaries.json]
 退出码：0 生成并自检通过 / 1 源 frontmatter 不合规或自检失败 / 2 用法错误
 """
@@ -29,10 +29,10 @@ import shutil
 import sys
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 SKILLS = REPO / "skills"
 IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store")
-DEFAULT_SUMMARIES = REPO / "scripts" / "skillhub-summaries.json"
+DEFAULT_SUMMARIES = REPO / "scripts" / "build" / "skillhub-summaries.json"
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 PLATFORM_FIELDS = ("slug", "displayName", "version", "summary", "license")
 
@@ -125,7 +125,7 @@ def load_summaries(path=None):
 
 
 def build(out, slug_prefix="", only=None, summaries=None, source=SKILLS):
-    """生成副本；summaries 为 None 时加载默认中文简介（scripts/skillhub-summaries.json）。"""
+    """生成副本；summaries 为 None 时加载默认中文简介（scripts/build/skillhub-summaries.json）。"""
     if summaries is None:
         summaries, err = load_summaries()
         if err:
@@ -158,7 +158,7 @@ def main(argv=None):
     ap.add_argument("--out", required=True, help="输出目录（已存在会整体重建）")
     ap.add_argument("--slug-prefix", default="", help="slug 前缀；SkillHub 要求 slug 全网唯一，新上架建议带账号前缀")
     ap.add_argument("--only", default="", help="逗号分隔的单元名，默认全部")
-    ap.add_argument("--summaries", default="", help="JSON 映射文件 {单元: 中文简介}，覆盖 scripts/skillhub-summaries.json 的默认简介")
+    ap.add_argument("--summaries", default="", help="JSON 映射文件 {单元: 中文简介}，覆盖 scripts/build/skillhub-summaries.json 的默认简介")
     args = ap.parse_args(argv)
     summaries, err = load_summaries(args.summaries)
     if err:
@@ -177,7 +177,7 @@ def main(argv=None):
         return 1
     no_cn = [u for u, f in written.items() if u not in summaries]
     if no_cn:
-        print(f"   注意：{no_cn} 没有中文简介（scripts/skillhub-summaries.json），summary 退回了 description")
+        print(f"   注意：{no_cn} 没有中文简介（scripts/build/skillhub-summaries.json），summary 退回了 description")
     print(f"✅ 已生成 {len(written)} 个单元 → {args.out}")
     print("   下一步（需要 SkillHub 账号的实名认证与 API Token）：")
     print(f"     skillhub publish {args.out}/<单元> --dry-run && skillhub publish {args.out}/<单元> --changelog \"...\"")
